@@ -40,7 +40,7 @@ function App() {
       const data = await response.json()
 
       alert(`Reservation created successfully! ID: ${data.id}`)
-      setShowReservation(false)
+      setReservations(current => [...current, data]); setShowReservation(false)
     } catch (error) {
       console.error(error)
       alert('Reservation could not be created.')
