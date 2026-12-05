@@ -1,0 +1,8 @@
+.DS_Store
+.idea/
+**/.DS_Store
+**/.idea/
+
+frontend/src/App.jsx.backup
+frontend/src/App.jsx.before-cards
+reservation-service/src/main/resources/application.properties.save
