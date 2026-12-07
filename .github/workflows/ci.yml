@@ -1,0 +1,116 @@
+# Shared CI for the Smart EV Charging Network monorepo (coordinated by Student 1).
+# Builds and tests every AVAILABLE backend module, the React app, and the Docker setup.
+# No images are published and nothing is deployed from this workflow.
+#
+# PENDING INTEGRATION: reservation-service (Student 2), charging-service and billing-service (Student 3).
+# When a module directory is added, append it to the `backend` matrix below and to the root pom.xml.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend - ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - station-service
+          # - reservation-service   # PENDING: Student 2
+          # - charging-service      # PENDING: Student 3
+          # - billing-service       # PENDING: Student 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Unit tests, H2 integration tests and the Testcontainers PostgreSQL test (Docker is available on the runner).
+      - name: Build and test
+        run: ./mvnw -B -ntp -pl ${{ matrix.module }} verify
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ matrix.module }}
+          path: ${{ matrix.module }}/target/surefire-reports
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend - lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      # Real Vite dev server + stub backends: availability -> Reservation, point detail -> Station.
+      - run: npm run verify:proxy
+
+  docker:
+    name: Docker - Compose config and image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use the placeholder environment template (no real secrets in CI)
+        run: cp .env.example .env
+      - name: Validate Compose file
+        run: |
+          docker compose config --quiet
+          docker compose --profile reservation-stub config --quiet
+      - name: Build images (not published)
+        run: docker compose build station-service frontend
+      - name: Start Station stack and smoke test
+        run: |
+          docker compose --profile reservation-stub up -d --wait --wait-timeout 240
+          grep -q '"chargingPoints"' <<< "$(curl -fsS http://localhost:8081/api/stations/1)"
+          grep -q '"pricePerKwh"' <<< "$(curl -fsS http://localhost:5173/api/charging-points/2)"
+          grep -q '"available"' <<< "$(curl -fsS 'http://localhost:5173/api/charging-points/2/availability?start=2026-12-10T09:00:00Z&end=2026-12-10T10:00:00Z')"
+          grep -q 'Station Service API' <<< "$(curl -fsS http://localhost:8081/v3/api-docs)"
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --profile reservation-stub logs --no-color
+      - name: Stop stack
+        if: always()
+        run: docker compose --profile reservation-stub down -v
+
+  integration-status:
+    name: Integration status
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report pending modules
+        run: |
+          {
+            echo "### Backend modules"
+            for m in station-service reservation-service charging-service billing-service; do
+              if [ -f "$m/pom.xml" ]; then echo "- $m: present"; else echo "- $m: **pending integration**"; fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
