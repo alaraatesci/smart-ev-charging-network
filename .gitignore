@@ -1,5 +1,8 @@
-# Secrets and environment files
+# Secrets and environment files (templates such as .env.example ARE committed)
 .env
+.env.local
+*.env.local
+.env.*.local
 
 # Java / Maven
 target/
@@ -10,9 +13,16 @@ target/
 # Node / React
 node_modules/
 dist/
+coverage/
 
-# IDE
+# Logs and temporary files
+*.log
+*.backup
+*.save
+
+# IDE / OS
 .idea/
 *.iml
 .vscode/
 .DS_Store
+**/.DS_Store
