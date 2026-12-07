@@ -1,0 +1,43 @@
+# Station Service configuration. Every environment-specific value can be overridden with an
+# environment variable (see README "Configuration"). No real secrets are committed here.
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: station-service
+  datasource:
+    url: ${STATION_DB_URL:jdbc:postgresql://localhost:5432/station_db}
+    username: ${STATION_DB_USER:station_user}
+    password: ${STATION_DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    # V1 creates the schema, V2 loads the static sample dataset (repeatable on every fresh database).
+    enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  cors:
+    # Comma-separated origins for a hosted demo, e.g. https://ev-demo.example.org. Empty = CORS disabled.
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
