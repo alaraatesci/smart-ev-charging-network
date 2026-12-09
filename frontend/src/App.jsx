@@ -1,20 +1,26 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+function getUserIdFromToken(token) {
+  const payload = JSON.parse(atob(token.split(".")[1]))
+  return payload.userId
+}
 
 function App() {
   const [showReservation, setShowReservation] = useState(false)
   const [showLogin, setShowLogin] = useState(false)
   const [reservations, setReservations] = useState([])
-  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"))
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
   useEffect(() => {
     const token = localStorage.getItem("token")
 
-    if (!token) return
+    if (!token) { setReservations([]); return }
 
-    fetch("http://localhost:8080/api/reservations/user/1", {
+    const userId = getUserIdFromToken(token)
+
+    fetch(`http://localhost:8080/api/reservations/user/${userId}`, {
       headers: {
         Authorization: `Bearer ${token}`
       }
@@ -29,7 +35,7 @@ function App() {
     const formData = new FormData(event.target)
 
     const reservation = {
-      userId: 1,
+      userId: getUserIdFromToken(localStorage.getItem("token")),
       chargingPointId: Number(formData.get('chargingPointId')),
       startTime: formData.get('startTime'),
       endTime: formData.get('endTime')
@@ -219,6 +225,7 @@ function App() {
           </div>
         </section>
 
+        {isLoggedIn && (
         <section id="reservations" className="reservation-section">
           <div>
             <p className="eyebrow">YOUR ACTIVITY</p>
@@ -231,6 +238,7 @@ function App() {
             Make a Reservation
           </button>
         </section>
+        )}
       </main>
 
       {showLogin && (
