@@ -6,3 +6,4 @@
 frontend/src/App.jsx.backup
 frontend/src/App.jsx.before-cards
 reservation-service/src/main/resources/application.properties.save
+reservation-service/backend.log

@@ -3,15 +3,26 @@ import './App.css'
 
 function App() {
   const [showReservation, setShowReservation] = useState(false)
+  const [showLogin, setShowLogin] = useState(false)
   const [reservations, setReservations] = useState([])
+  const [isLoggedIn, setIsLoggedIn] = useState(!!localStorage.getItem("token"))
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
 
   useEffect(() => {
-    fetch('http://localhost:8080/api/reservations/user/1')
+    const token = localStorage.getItem("token")
+
+    if (!token) return
+
+    fetch("http://localhost:8080/api/reservations/user/1", {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    })
       .then(response => response.json())
       .then(data => setReservations(data))
       .catch(error => console.error(error))
-  }, []);
-
+  }, [isLoggedIn]);
   const createReservation = async (event) => {
     event.preventDefault()
 
@@ -28,13 +39,13 @@ function App() {
       const response = await fetch('http://localhost:8080/api/reservations', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
-        },
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem("token")}`        },
         body: JSON.stringify(reservation)
       })
 
       if (!response.ok) {
-        throw new Error('Reservation failed')
+        throw new Error('Reservation failed: HTTP ' + response.status)
       }
 
       const data = await response.json()
@@ -50,9 +61,11 @@ function App() {
   const cancelReservation = async (id) => {
     try {
       const response = await fetch("http://localhost:8080/api/reservations/" + id + "/cancel", {
-        method: "PUT"
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        }
       })
-
       if (!response.ok) {
         throw new Error("Cancel failed")
       }
@@ -70,6 +83,32 @@ function App() {
     }
   }
 
+  const login = async (event) => {
+    event.preventDefault()
+
+    try {
+      const response = await fetch("http://localhost:8080/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },        body: JSON.stringify({ email, password })
+      })
+
+      if (!response.ok) {
+        throw new Error("Login failed")
+      }
+
+      const token = (await response.text()).trim()
+      localStorage.setItem("token", token)
+      setIsLoggedIn(true)
+      setEmail("")
+      setPassword("")
+      alert("Login successful!")
+    } catch (error) {
+      console.error(error)
+      alert("Invalid email or password.")
+    }
+  }
   return (
     <div className="app">
       <header className="navbar">
@@ -83,7 +122,7 @@ function App() {
           <a href="#history">History</a>
         </nav>
 
-        <button className="login-btn">Login</button>
+        <button className="login-btn" onClick={() => setShowLogin(true)}>Login</button>
       </header>
 
       <main>
@@ -194,6 +233,42 @@ function App() {
         </section>
       </main>
 
+      {showLogin && (
+        <div className="modal-overlay">
+          <form className="modal" onSubmit={login}>
+            <button
+              type="button"
+              className="close-btn"
+              onClick={() => setShowLogin(false)}
+            >
+              ×
+            </button>
+
+            <p className="eyebrow">WELCOME BACK</p>
+            <h2>Login to SmartCharge</h2>
+
+            <label>Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+
+            <label>Password</label>
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+
+            <button className="primary-btn full-btn" type="submit">
+              Login
+            </button>
+          </form>
+        </div>
+      )}
       {showReservation && (
         <div className="modal-overlay">
           <form className="modal" onSubmit={createReservation}>
