@@ -20,7 +20,7 @@ function App() {
 
     const userId = getUserIdFromToken(token)
 
-    fetch(`http://localhost:8080/api/reservations/user/${userId}`, {
+    fetch(`http://localhost:8080/api/reservations/user`, {
       headers: {
         Authorization: `Bearer ${token}`
       }
@@ -35,7 +35,6 @@ function App() {
     const formData = new FormData(event.target)
 
     const reservation = {
-      userId: getUserIdFromToken(localStorage.getItem("token")),
       chargingPointId: Number(formData.get('chargingPointId')),
       startTime: formData.get('startTime'),
       endTime: formData.get('endTime')
