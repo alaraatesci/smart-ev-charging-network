@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import App from './App.jsx'
 import { AuthProvider } from './auth/AuthContext.jsx'
 import './styles.css'
+import './shared/shared.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

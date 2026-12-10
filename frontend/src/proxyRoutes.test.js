@@ -13,8 +13,11 @@ describe('API routing table', () => {
     ['/api/stations/1', 'station'],
     ['/api/reservations/5', 'reservation'],
     ['/api/auth/login', 'reservation'],
-    ['/api/charging-sessions/7/stop', 'charging'],
-    ['/api/bills?userId=1', 'billing'],
+    ['/api/auth/register', 'reservation'],
+    ['/api/charging/sessions/7/stop', 'charging'],
+    ['/api/charging/sessions', 'charging'],
+    ['/api/billing/bills?sessionId=7', 'billing'],
+    ['/api/billing/bills/3', 'billing'],
   ])('%s -> %s', (url, service) => {
     expect(matchService(url)).toBe(service)
   })
@@ -22,6 +25,8 @@ describe('API routing table', () => {
   it('does not match unrelated paths with shared prefixes', () => {
     expect(matchService('/api/stationsX')).toBeNull()
     expect(matchService('/stations')).toBeNull()
+    expect(matchService('/api/chargingX')).toBeNull()
+    expect(matchService('/api/billingX')).toBeNull()
   })
 
   it('lists the availability rule before the broad charging-point rule', () => {

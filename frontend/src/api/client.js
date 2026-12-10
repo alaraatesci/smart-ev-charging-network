@@ -1,3 +1,5 @@
+import { getAccessToken } from '../shared/auth/authStore.js'
+
 /**
  * Shared API client for all teams. Every backend call goes through relative `/api/...` URLs so that the
  * Vite dev proxy (local) or nginx (Docker Compose) decides which service receives it.
@@ -7,11 +9,11 @@
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
-let authTokenProvider = () => null
+let authTokenProvider = getAccessToken
 
-/** Registered by AuthProvider; Student 2's login flow stores the JWT there. */
+/** Overrides where the bearer token comes from (tests). Defaults to the shared auth store. */
 export function setAuthTokenProvider(provider) {
-  authTokenProvider = typeof provider === 'function' ? provider : () => null
+  authTokenProvider = typeof provider === 'function' ? provider : getAccessToken
 }
 
 export class ApiError extends Error {

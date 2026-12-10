@@ -1,9 +1,9 @@
-import { IntegrationPlaceholder } from '../../components/IntegrationPlaceholder.jsx'
+import { Navigate } from 'react-router'
+import { RequireAuth } from '../../shared/components/RequireAuth.jsx'
+import BillingHistoryPage from './BillingHistoryPage.jsx'
 
-/**
- * STUDENT 3 INTEGRATION POINT - Billing history.
- * Calls go through the shared client (src/api/client.js) to /api/bills/** (proxied to :8084).
- */
+/** Billing screens (Student 3). The invoice of one session is shown on the charging session page. */
 export const billingRoutes = [
-  { path: 'billing', element: <IntegrationPlaceholder title="Billing history" owner="Student 3 (Billing Service)" /> },
+  { path: 'billing', element: <Navigate to="/billing/history" replace /> },
+  { path: 'billing/history', element: <RequireAuth><BillingHistoryPage /></RequireAuth> },
 ]

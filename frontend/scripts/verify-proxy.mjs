@@ -79,10 +79,10 @@ check('GET /api/charging-points/3/availability -> Reservation (unavailable)',
 check('Station stub never received an availability request', !station.hits.some((u) => u.includes('/availability')),
   station.hits.join(', '))
 // Other teams' prefixes
-res = await fetch(`${base}/api/charging-sessions/1`)
-check('GET /api/charging-sessions/1 -> Charging', (await res.json()).servedBy === 'charging')
-res = await fetch(`${base}/api/bills`)
-check('GET /api/bills -> Billing', (await res.json()).servedBy === 'billing')
+res = await fetch(`${base}/api/charging/sessions/1`)
+check('GET /api/charging/sessions/1 -> Charging', (await res.json()).servedBy === 'charging')
+res = await fetch(`${base}/api/billing/bills`)
+check('GET /api/billing/bills -> Billing', (await res.json()).servedBy === 'billing')
 await vite.close()
 
 // Reservation API error state (stub in error mode)

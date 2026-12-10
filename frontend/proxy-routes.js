@@ -21,13 +21,13 @@ export const ROUTE_RULES = [
   // Station Service (Student 1): charging point detail and station browsing.
   { service: 'station', pattern: '^/api/charging-points(/|\\?|$)' },
   { service: 'station', pattern: '^/api/stations(/|\\?|$)' },
-  // Reservation Service (Student 2): reservations and login / JWT issuance (provisional paths).
+  // Reservation Service (Student 2): reservations, registration and login / JWT issuance.
   { service: 'reservation', pattern: '^/api/reservations(/|\\?|$)' },
   { service: 'reservation', pattern: '^/api/auth(/|\\?|$)' },
-  // Charging Service (Student 3): simulated charging sessions (provisional path).
-  { service: 'charging', pattern: '^/api/charging-sessions(/|\\?|$)' },
-  // Billing Service (Student 3): bills / simulated payments (provisional path).
-  { service: 'billing', pattern: '^/api/bills(/|\\?|$)' },
+  // Charging Service (Student 3): /api/charging/sessions/** (does not match /api/charging-points).
+  { service: 'charging', pattern: '^/api/charging(/|\\?|$)' },
+  // Billing Service (Student 3): /api/billing/bills/** (simulated payments).
+  { service: 'billing', pattern: '^/api/billing(/|\\?|$)' },
 ]
 
 export function resolveTargets(env = {}) {
