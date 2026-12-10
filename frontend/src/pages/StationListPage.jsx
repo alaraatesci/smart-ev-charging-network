@@ -47,6 +47,20 @@ export default function StationListPage() {
 
   return (
     <section>
+      <section className="hero-section" aria-label="Welcome">
+        <div className="hero-content">
+          <p className="eyebrow">SMART EV CHARGING NETWORK</p>
+          <p className="hero-title">
+            Charge your car.
+            <br />
+            <span>Simple. Fast. Smart.</span>
+          </p>
+          <p className="hero-text">
+            Find available charging stations, reserve your charging point and manage your EV charging sessions easily.
+          </p>
+          <a className="button hero-cta" href="#filter-location">Find a charging point →</a>
+        </div>
+      </section>
       <h1>Charging stations</h1>
       <StationFilterForm key={searchParams.toString()} initial={filters} onApply={applyFilters} />
       <AvailabilityNotice timeWindow={timeWindow} availability={availability} />
