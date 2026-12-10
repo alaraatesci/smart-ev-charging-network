@@ -13,6 +13,8 @@ How the parts were joined, and the changes made to each, are in [docs/INTEGRATIO
 
 | Document | Contents |
 |---|---|
+| [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) | **System Design Document**: requirements, architecture, APIs, database ownership, communication flows, idempotency and failure handling, design decisions |
+| [docs/charging-billing/](docs/charging-billing/README.md) | Student 3's documents: Charging/Billing API contracts, RabbitMQ event, test report, AI disclosure |
 | [docs/STATION_API.md](docs/STATION_API.md) | Station API, examples, errors, data ownership, availability and pricing handoffs |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | End-to-end flow, contracts, frontend routes, changes made to each student's code |
 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) | Test scope, the checks that were actually run, and their results |
@@ -163,8 +165,8 @@ Testcontainers tests.
 | `docker` | `cp .env.example .env` with a JWT secret generated for the run, `docker compose config`, builds all images, starts the whole stack and runs `scripts/e2e-smoke.sh` |
 
 The workflow publishes no images and deploys nothing. It runs on pull requests and on pushes to `main`.
-**Status:** no GitHub Actions run has been observed yet. Only the equivalent commands were run locally; see
-[docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+**Status:** all 6 jobs passed on pull request #1 (2026-12-10), which merged the integration into `main`.
+Local results: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 ## Deployment
 

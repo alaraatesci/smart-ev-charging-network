@@ -3,8 +3,9 @@
 Date: 2026-12-10 · Machine: macOS (Apple Silicon), JDK 21.0.13, Node 26.14, Docker 29.10.1 via Colima,
 Docker Compose 5.8.1. Branch `integration`.
 
-**Local verification only.** No GitHub Actions run has been observed yet (the workflow runs on pull requests and
-pushes to `main`). Every result below comes from running the commands on the development machine.
+The results below come from running the commands on the development machine. The same checks then ran in
+**GitHub Actions** on pull request #1 (`integration` → `main`): all 6 jobs passed (backend for each of the four
+services, frontend, and Docker build + end-to-end test).
 
 ## Summary
 
