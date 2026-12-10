@@ -1,7 +1,7 @@
 package reservation_service;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.math.BigDecimal;
 
 @Entity
@@ -18,8 +18,8 @@ public class Reservation {
     private BigDecimal pricePerKwh;
     private String currency;
 
-    private LocalDateTime startTime;
-    private LocalDateTime endTime;
+    private Instant startTime;
+    private Instant endTime;
 
     @Enumerated(EnumType.STRING)
     private ReservationStatus status;
@@ -63,19 +63,19 @@ public class Reservation {
         this.currency = currency;
     }
 
-    public LocalDateTime getStartTime() {
+    public Instant getStartTime() {
         return startTime;
     }
 
-    public void setStartTime(LocalDateTime startTime) {
+    public void setStartTime(Instant startTime) {
         this.startTime = startTime;
     }
 
-    public LocalDateTime getEndTime() {
+    public Instant getEndTime() {
         return endTime;
     }
 
-    public void setEndTime(LocalDateTime endTime) {
+    public void setEndTime(Instant endTime) {
         this.endTime = endTime;
     }
 
