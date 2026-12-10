@@ -1,0 +1,185 @@
+# Smart EV Charging Network - shared local environment (coordinated by Student 1).
+#
+#   cp .env.example .env            # then replace the "change-me" values
+#   docker compose up -d --build --wait   # all services + frontend + PostgreSQL + RabbitMQ
+#   docker compose down             # stop (keeps data);  docker compose down -v  # also wipe databases
+#
+# Inside the network, services call each other by Compose service name and their own container port:
+#   station-service:8080 (Student 1), reservation-service:8082 (Student 2),
+#   charging-service:8083 and billing-service:8084 (Student 3).
+# Host ports are only for the browser/developer. The browser talks only to the frontend (nginx), which
+# routes /api/... to the owning service (see frontend/nginx/default.conf.template).
+
+name: ev-charging
+
+x-backend-defaults: &backend-defaults
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (copy .env.example)}
+      STATION_DB_USER: ${STATION_DB_USER:-station_user}
+      STATION_DB_PASSWORD: ${STATION_DB_PASSWORD:?Set STATION_DB_PASSWORD in .env}
+      RESERVATION_DB_USER: ${RESERVATION_DB_USER:-reservation_user}
+      RESERVATION_DB_PASSWORD: ${RESERVATION_DB_PASSWORD:?Set RESERVATION_DB_PASSWORD in .env}
+      CHARGING_DB_USER: ${CHARGING_DB_USER:-charging_user}
+      CHARGING_DB_PASSWORD: ${CHARGING_DB_PASSWORD:?Set CHARGING_DB_PASSWORD in .env}
+      BILLING_DB_USER: ${BILLING_DB_USER:-billing_user}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Set BILLING_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-ev}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+    ports:
+      - "${RABBITMQ_HOST_PORT:-5672}:5672"
+      - "${RABBITMQ_UI_HOST_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  station-service:
+    <<: *backend-defaults
+    build: ./station-service
+    image: ev-charging/station-service:local
+    environment:
+      SERVER_PORT: "8080"
+      STATION_DB_URL: jdbc:postgresql://postgres:5432/station_db
+      STATION_DB_USER: ${STATION_DB_USER:-station_user}
+      STATION_DB_PASSWORD: ${STATION_DB_PASSWORD:?Set STATION_DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${STATION_HOST_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
+
+  frontend:
+    build: ./frontend
+    image: ev-charging/frontend:local
+    restart: unless-stopped
+    environment:
+      STATION_UPSTREAM: http://station-service:8080
+      RESERVATION_UPSTREAM: http://reservation-service:8082
+      CHARGING_UPSTREAM: http://charging-service:8083
+      BILLING_UPSTREAM: http://billing-service:8084
+    depends_on:
+      station-service:
+        condition: service_healthy
+      reservation-service:
+        condition: service_healthy
+      charging-service:
+        condition: service_healthy
+      billing-service:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_HOST_PORT:-5173}:80"
+
+  reservation-service:            # Student 2: users, JWT login, reservations, availability
+    <<: *backend-defaults
+    build: ./reservation-service
+    image: ev-charging/reservation-service:local
+    environment:
+      SERVER_PORT: "8082"
+      RESERVATION_DB_URL: jdbc:postgresql://postgres:5432/reservation_db
+      RESERVATION_DB_USER: ${RESERVATION_DB_USER:-reservation_user}
+      RESERVATION_DB_PASSWORD: ${RESERVATION_DB_PASSWORD:?Set RESERVATION_DB_PASSWORD in .env}
+      STATION_SERVICE_URL: http://station-service:8080
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      station-service:
+        condition: service_healthy
+    ports:
+      - "${RESERVATION_HOST_PORT:-8082}:8082"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
+
+  charging-service:               # Student 3: simulated charging sessions, publishes ChargingSessionCompleted
+    <<: *backend-defaults
+    build: ./charging-service
+    image: ev-charging/charging-service:local
+    environment:
+      CHARGING_SERVICE_PORT: "8083"
+      CHARGING_DB_URL: jdbc:postgresql://postgres:5432/charging_db
+      CHARGING_DB_USERNAME: ${CHARGING_DB_USER:-charging_user}
+      CHARGING_DB_PASSWORD: ${CHARGING_DB_PASSWORD:?Set CHARGING_DB_PASSWORD in .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-ev}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      RESERVATION_SERVICE_URL: http://reservation-service:8082
+      # Student 2's service marks a booked, not cancelled reservation as ACTIVE.
+      RESERVATION_APPROVED_STATUSES: ACTIVE
+      CHARGING_SIMULATION_POWER_KW: ${CHARGING_SIMULATION_POWER_KW:-22}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      reservation-service:
+        condition: service_healthy
+    ports:
+      - "${CHARGING_HOST_PORT:-8083}:8083"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
+
+  billing-service:                # Student 3: consumes ChargingSessionCompleted, creates bills (simulated payment)
+    <<: *backend-defaults
+    build: ./billing-service
+    image: ev-charging/billing-service:local
+    environment:
+      BILLING_SERVICE_PORT: "8084"
+      BILLING_DB_URL: jdbc:postgresql://postgres:5432/billing_db
+      BILLING_DB_USERNAME: ${BILLING_DB_USER:-billing_user}
+      BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Set BILLING_DB_PASSWORD in .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-ev}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    ports:
+      - "${BILLING_HOST_PORT:-8084}:8084"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8084/actuator/health/readiness | grep -q UP"]
+      interval: 10s
+      timeout: 3s
+      start_period: 40s
+      retries: 6
+
+volumes:
+  postgres-data:

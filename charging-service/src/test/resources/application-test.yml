@@ -1,0 +1,33 @@
+# Test profile: in-memory H2 (PostgreSQL mode), test-only JWT secret, scheduled publisher disabled.
+spring:
+  datasource:
+    url: jdbc:h2:mem:charging;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
+    username: sa
+    password: ""
+  rabbitmq:
+    username: guest
+    password: guest
+
+security:
+  jwt:
+    secret: test-only-secret-0123456789-abcdefghijklmnop
+
+reservation-service:
+  connect-timeout: 500ms
+  read-timeout: 800ms
+  retry-delay: 20ms
+
+charging:
+  simulation:
+    power-kw: 720
+  outbox:
+    publisher-enabled: false
+
+management:
+  health:
+    rabbit:
+      enabled: false
+
+logging:
+  level:
+    edu.yeditepe.comp301: DEBUG
