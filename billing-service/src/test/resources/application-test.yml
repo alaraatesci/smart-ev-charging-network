@@ -1,0 +1,25 @@
+# Test profile: in-memory H2 (PostgreSQL mode), test-only JWT secret, RabbitMQ listener not started.
+spring:
+  datasource:
+    url: jdbc:h2:mem:billing;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
+    username: sa
+    password: ""
+  rabbitmq:
+    username: guest
+    password: guest
+    listener:
+      simple:
+        auto-startup: false
+
+security:
+  jwt:
+    secret: test-only-secret-0123456789-abcdefghijklmnop
+
+management:
+  health:
+    rabbit:
+      enabled: false
+
+logging:
+  level:
+    edu.yeditepe.comp301: DEBUG
