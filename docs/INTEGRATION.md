@@ -55,6 +55,9 @@ docker-compose.yml          the whole system
 | `/charging?reservationId=` , `/charging/sessions/:id` | start / stop charging, invoice status | Student 3 |
 | `/charging/history`, `/billing/history` | charging sessions and bills | Student 3 |
 
+The whole app uses the dark theme of Student 2's reservation UI (colours, Inter font, dark header), defined as
+CSS variables at the top of `frontend/src/styles.css`.
+
 All protected API calls send `Authorization: Bearer <token>` from one token store
 (`frontend/src/shared/auth/authStore.js`, sessionStorage). A `401` from a protected API ends the session and the
 page shows a sign-in link.

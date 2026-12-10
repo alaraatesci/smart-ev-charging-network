@@ -2,7 +2,7 @@
  * Styles of the charging and billing screens (Student 3), merged into the shared app.
  * Element rules (label, input, button, table) are scoped to `.page` so they do not restyle the station screens.
  */
-.page { --color-primary: var(--accent); --color-primary-dark: #08563d; --color-danger: #b91c1c;
+.page { --color-primary: var(--accent); --color-primary-dark: var(--accent-hover); --color-danger: #e5484d;
   --color-muted: var(--muted); --color-border: var(--border); --color-surface: var(--surface); }
 .page h2 { display: flex; align-items: center; gap: 0.5rem; }
 .page-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
@@ -10,44 +10,46 @@
 .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
 .page label { display: block; font-weight: 600; margin-top: 0.5rem; }
 .page input, .page select {
-  font: inherit; padding: 0.5rem 0.65rem; border: 1px solid #d1d5db; border-radius: 6px; min-width: 12rem;
+  font: inherit; padding: 0.5rem 0.65rem; border: 1px solid var(--input-border); border-radius: 8px; min-width: 12rem;
+  background: var(--surface-2); color: var(--text);
 }
 .page button {
   font: inherit; cursor: pointer; padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid transparent;
-  background: var(--color-primary); color: #fff;
+  background: var(--color-primary); color: var(--accent-text); font-weight: 700;
 }
 .page button:hover:not(:disabled) { background: var(--color-primary-dark); }
-.page button:disabled { opacity: 0.55; cursor: not-allowed; }
-.page .button-secondary { background: #fff; color: var(--color-primary); border-color: var(--color-primary); }
-.page .button-secondary:hover:not(:disabled) { background: #f0fdfa; }
-.page .button-danger { background: var(--color-danger); }
-.page .button-danger:hover:not(:disabled) { background: #991b1b; }
+.page button:disabled { background: #332a35; color: #9e8e98; cursor: not-allowed; }
+.page .button-secondary { background: var(--surface-2); color: var(--text); border-color: var(--accent-2-border); }
+.page .button-secondary:hover:not(:disabled) { background: var(--accent-2-border); }
+.page .button-danger { background: var(--color-danger); color: #fff; }
+.page .button-danger:hover:not(:disabled) { background: #c93c40; }
 
 .details { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 0 0 1rem; }
 .details dt { color: var(--color-muted); }
 .details dd { margin: 0; }
 .amount { font-weight: 700; }
 
-.table-wrapper { overflow-x: auto; background: var(--surface); border-radius: 10px; border: 1px solid var(--border); }
+.table-wrapper { overflow-x: auto; background: var(--surface); border-radius: 14px; border: 1px solid var(--border); }
 .table-wrapper table { width: 100%; border-collapse: collapse; }
 .table-wrapper th, .table-wrapper td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
-.table-wrapper th { background: #f9fafb; font-size: 0.85rem; color: var(--muted); }
+.table-wrapper th { background: var(--surface-2); font-size: 0.85rem; color: var(--muted); }
 .number { text-align: right !important; }
 
-.badge-active { background: #dbeafe; color: #1e40af; }
-.badge-completed { background: #e5e7eb; color: #374151; }
+.badge-active { background: var(--info-bg); color: var(--info-text); }
+.badge-completed { background: #2e2836; color: #c9b6c2; }
 .badge-paid { background: var(--ok-bg); color: var(--ok-text); }
 .badge-cancelled { background: var(--bad-bg); color: var(--bad-text); }
 
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: 8px; margin: 0.75rem 0; }
 .status-loading { color: var(--muted); }
 .status-empty { background: var(--surface); border: 1px solid var(--border); }
-.status-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-.status-warning { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
-.status-success { background: var(--ok-bg); color: var(--ok-text); border: 1px solid #b7e4cf; }
+.status-error { background: var(--bad-bg); color: var(--bad-text); border: 1px solid #6b3340; }
+.status-warning { background: var(--warn-bg); color: var(--warn-text); border: 1px solid #5c4a20; }
+.status-success { background: var(--ok-bg); color: var(--ok-text); border: 1px solid #245c45; }
+.status a { color: inherit; font-weight: 700; }
 
 .spinner {
-  width: 1rem; height: 1rem; border: 2px solid #d1d5db; border-top-color: var(--accent);
+  width: 1rem; height: 1rem; border: 2px solid var(--border); border-top-color: var(--accent);
   border-radius: 50%; display: inline-block; animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
