@@ -54,3 +54,4 @@
 
 .auth-card { max-width: 26rem; }
 .auth-card input { width: 100%; }
+.table-wrapper td:last-child { white-space: normal; }

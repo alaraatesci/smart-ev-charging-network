@@ -1,7 +1,7 @@
-# Test report: Student 1 scope (Station Service, station screens, routing, Compose, CI)
+# Test report: integrated system (Station, Reservation, Charging, Billing, shared frontend)
 
-Date: 2026-12-07 · Machine: macOS (Apple Silicon), JDK 21.0.13, Node 26.14 / npm 11.21, Docker 29.5.2 via Colima,
-Docker Compose 5.8.1.
+Date: 2026-12-10 · Machine: macOS (Apple Silicon), JDK 21.0.13, Node 26.14, Docker 29.10.1 via Colima,
+Docker Compose 5.8.1. Branch `integration`.
 
 **Local verification only.** No GitHub Actions run has been observed yet (the workflow runs on pull requests and
 pushes to `main`). Every result below comes from running the commands on the development machine.
@@ -10,17 +10,58 @@ pushes to `main`). Every result below comes from running the commands on the dev
 
 | Check | Command | Result |
 |---|---|---|
-| Station Service unit + integration tests | `./mvnw clean verify` | **38 passed**, 0 failed, 0 skipped |
+| All backend tests | `./mvnw verify` (root aggregator) | **161 passed**, 0 failed: Station 38, Reservation 14, Charging 74, Billing 35 |
 | Frontend lint | `npm --prefix frontend run lint` | 0 errors, 0 warnings |
-| Frontend tests | `npm --prefix frontend test` | **46 passed** (7 files) |
+| Frontend tests | `npm --prefix frontend test` | **58 passed** (8 files) |
 | Frontend production build | `npm --prefix frontend run build` | OK |
 | Real Vite proxy routing | `npm --prefix frontend run verify:proxy` | **11/11 checks passed** |
-| Compose validation | `docker compose config -q` (+ `--profile reservation-stub`) | OK |
-| Containers | `docker compose --profile reservation-stub up -d --build --wait` | postgres, rabbitmq, station-service, frontend, reservation-stub all **healthy** |
-| Smoke tests on running containers | `curl` (see below) | all as expected |
-| Browser demo against the Compose stack | in-app browser, http://localhost:5173 | list, filters, window, detail, Reserve handoff, error state OK |
-| Local `spring-boot:run` against Compose PostgreSQL | README option B | health UP, data served, Swagger UI redirect OK |
+| Compose validation | `docker compose config --quiet` | OK |
+| Containers | `docker compose up -d --build --wait` | postgres, rabbitmq, station-, reservation-, charging-, billing-service, frontend all **healthy** |
+| End-to-end test through nginx | `./scripts/e2e-smoke.sh` | **all checks passed** (see below) |
+| Browser walk-through | in-app browser, http://localhost:5173 | Reserve -> sign-in prompt -> register -> login -> reservation (price locked) -> start charging -> stop -> invoice shown |
 | CI workflow syntax | `actionlint .github/workflows/ci.yml` | OK |
+
+## End-to-end test (`scripts/e2e-smoke.sh`, real containers)
+
+```
+PASS  GET /api/stations
+PASS  stations list has AVAILABLE charging points
+PASS  register driver-a / login driver-a / register driver-b / login driver-b
+PASS  reservations without a token -> 401
+PASS  charging without a token -> 401
+PASS  billing with an invalid token -> 401
+PASS  found a free charging point via the availability endpoint
+PASS  create reservation
+PASS  reservation snapshots the Station price
+PASS  availability is false after booking
+PASS  overlapping reservation -> 409
+PASS  another user's reservation -> 403
+PASS  another user cannot start charging (403)
+PASS  start charging
+PASS  stop charging
+PASS  session is COMPLETED
+PASS  bill created asynchronously (Charging -> RabbitMQ -> Billing), payment SIMULATED_PAID
+PASS  bill uses the reserved price
+PASS  another user sees no bills
+PASS  cancel reservation
+All end-to-end checks passed.
+```
+
+The first run found one problem in the script itself: it compared prices as text (`7.50` vs `7.5000`). Prices
+are now compared as numbers.
+
+## Reservation Service tests (added during integration)
+
+| Class | Level | Covers |
+|---|---|---|
+| `JwtServiceTest` (3) | Unit | HS256 header even for a 48-byte key, `sub` = user ID, tampered token and wrong issuer rejected, short secret rejected |
+| `ReservationServiceTest` (6, Mockito) | Unit | Price/currency snapshot and ACTIVE status, overlap 409, out-of-order 409, Station 404 -> 404 and unreachable -> 503, invalid and past windows 400, owner-only read (403/404) |
+| `ReservationApiIntegrationTest` (4, MockMvc, H2) | REST/API | register -> login -> reserve -> get by ID -> availability (overlap and end-exclusive) -> 409 -> other user 403 -> cancel; 401 without or with an invalid token; availability 400; duplicate register 409, wrong password 401 |
+| `ReservationServiceApplicationTests` (1) | Context | Application starts with the test profile |
+
+## Charging and Billing tests (Student 3, unchanged)
+
+Charging 74 and Billing 35 tests (unit, MockMvc, Testcontainers PostgreSQL and RabbitMQ) pass without changes.
 
 ## Station Service tests (JUnit 5, Mockito, Spring Boot Test)
 
@@ -43,9 +84,10 @@ there are no protected Station operations.
 | `lib/mapWithConcurrency.test.js` | Never more than N requests in flight, order preserved |
 | `api/client.test.js` | Query building, problem+json → `ApiError`, network error, bearer token from the auth provider |
 | `api/availability.test.js` | Exact route and parameters, `true` → available, `false` → unavailable, 503, network error or malformed body → **unknown**, deduplication, bounded parallel requests |
-| `proxyRoutes.test.js` | 12 URL → service cases. Availability goes to Reservation and must be listed before the Station prefix. Environment variables override targets |
+| `proxyRoutes.test.js` | 15 URL → service cases (including `/api/charging/**`, `/api/billing/**`, `/api/auth/register`). Availability goes to Reservation and must be listed before the Station prefix. Environment variables override targets |
 | `pages/StationListPage.test.jsx` | Rendering of address, connector, power, price and status. Filters sent to the API, empty state, API error with retry, invalid date range (no Reservation call), available, booked and unknown shown separately, out-of-order points not checked, connector-filtered checks, the "only bookable" option keeps unknown and hides fully booked stations, Reserve link and disabled state |
-| `pages/StationDetailPage.test.jsx` | Detail with an out-of-order point, 404 "Station not found", invalid ID (no request), entering a window and getting availability results, Reserve click opening the handoff page with `chargingPointId`, `start`, `end` |
+| `pages/StationDetailPage.test.jsx` | Detail with an out-of-order point, 404 "Station not found", invalid ID (no request), entering a window and getting availability results, Reserve click opening the reservation page with the point and the window |
+| `features/teamFlows.test.jsx` | Sign-in prompt with redirect, login (no token sent, session stored, redirect), login error, reservation POST with ISO UTC times and bearer token, 409 message, list/cancel/Start charging link, 401 ends the session, start/stop charging and invoice polling, billing history |
 
 ## Routing verification with stubs (`frontend/scripts/verify-proxy.mjs`)
 
@@ -58,41 +100,25 @@ PASS  GET /api/stations/1 -> Station
 PASS  GET /api/charging-points/2/availability -> Reservation (available)  ({"available":true})
 PASS  GET /api/charging-points/3/availability -> Reservation (unavailable)  ({"available":false})
 PASS  Station stub never received an availability request
-PASS  GET /api/charging-sessions/1 -> Charging
-PASS  GET /api/bills -> Billing
+PASS  GET /api/charging/sessions/1 -> Charging
+PASS  GET /api/billing/bills -> Billing
 PASS  Reservation error is passed through as 503 problem+json  (status 503)
 PASS  Point detail still routes to Station while Reservation fails
 PASS  Reservation down -> proxy returns an error status (UI shows "Unable to check")  (status 502)
 ```
 
-## Docker Compose smoke tests (real containers)
-
-| Request | Result |
-|---|---|
-| `:8081/api/stations` · `?connectorType=CHADEMO&status=AVAILABLE` · `?location=Trabzon` | 200 with 6 stations · 200 with station 4 only · 200 `[]` |
-| `:8081/api/stations?connectorType=TESLA` · `:8081/api/stations/999` | 400 / 404 `application/problem+json` |
-| `:8081/api/charging-points/2` · `/v3/api-docs` · `/swagger-ui/index.html` | 200 (price 11.90 TRY) · 200 · 200 |
-| `:5173/stations/1` (SPA route through nginx) | 200 `index.html` |
-| `:5173/api/charging-points/2` | 200 from Station |
-| `:5173/api/charging-points/{2,3}/availability?...` | 200 `{"available":true}` / `{"available":false}`, header `X-Stub: reservation-availability` |
-| `:5173/api/charging-points/3/availability` with start > end | 400 problem+json from the stub |
-| `:5173/api/charging-sessions/1` (Charging service not present) | 502, and nginx keeps running |
-| `:5173/api/unknown` | 404 problem+json |
-| Database isolation | `station_db`, `reservation_db`, `charging_db` and `billing_db` are each owned by their own role. `station_user` → `reservation_db`: *permission denied* |
-| Flyway history in `station_db` | V1 create station schema, V2 insert sample data |
-| Stub in error mode (`RESERVATION_STUB_MODE=error`) | The UI shows "Unable to check" and a warning, Reserve stays enabled, and the point is not shown as booked |
-
 ## Real vs simulated dependencies
 
 | Dependency | In these tests |
 |---|---|
-| Station Service, PostgreSQL 17, nginx routing, RabbitMQ container | **Real** |
-| Reservation availability API | **Simulated**: `dev-stubs/reservation-availability-stub.mjs` (explicit `reservation-stub` profile or test scripts), and `fetch` stubs in the unit tests |
-| Reservation screens, login and JWT | **Not present.** Placeholder route shows the handoff parameters |
-| Charging and Billing services, RabbitMQ event flow | **Not present.** Only routing to a missing service (502) was checked |
+| Station, Reservation, Charging, Billing services, PostgreSQL 17, RabbitMQ 4, nginx routing, JWT | **Real** in the Compose run, the end-to-end test and the browser walk-through |
+| Charging energy and payment | **Simulated** by design (fixed power x duration, `SIMULATED_PAID`) |
+| Backend unit/API tests | H2 or Testcontainers databases; Station Service mocked in Reservation's API tests |
+| Frontend unit tests | `fetch` stubs |
+| Availability stub (`dev-stubs/`) | Only in `verify:proxy`, to prove the routing; not used by Compose any more |
 
-The full station-to-invoice end-to-end workflow can only be verified once Student 2's and Student 3's services
-are integrated.
+Earlier Station-only checks (Compose smoke tests, database isolation between service roles, Flyway history,
+"Unable to check" state with a failing Reservation) are in the Git history of this file (2026-12-07).
 
 ## Issues found and fixed during verification
 
@@ -102,7 +128,12 @@ are integrated.
    `i`.
 3. ProblemDetail responses from the custom handlers had no `instance` field. It is now set from the request URI.
 4. Shellcheck warnings (pipefail with `grep -q`) in the CI smoke step were fixed by using here-strings.
+5. Integration: Student 2's tokens used HS384 for long secrets and a non-ID subject, so Charging and Billing
+   rejected them; zone-less reservation times did not match Charging's UTC checks; Charging needed
+   `GET /api/reservations/{id}`. Fixed in Reservation (see [INTEGRATION.md](INTEGRATION.md)).
+6. Integration: three of Student 3's React effects failed the shared lint rule `react-hooks/set-state-in-effect`;
+   rewritten with the same behaviour.
 
 ## Known limitations
 
-See the [README](../README.md#known-limitations).
+See the [README](../README.md#known-limitations) and [INTEGRATION.md](INTEGRATION.md#known-limitations).

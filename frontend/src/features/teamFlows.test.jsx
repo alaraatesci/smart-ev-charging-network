@@ -148,7 +148,7 @@ describe('Charging and billing screens (Student 3)', () => {
       if (url.pathname === '/api/charging/sessions/7') return jsonResponse(active)
       if (url.pathname === '/api/charging/sessions/7/stop') return jsonResponse(completed)
       if (url.pathname === '/api/billing/bills') {
-        return jsonResponse([{ id: 3, sessionId: 7, amount: 29.75, currency: 'TRY', paymentStatus: 'PAID', createdAt: new Date().toISOString() }])
+        return jsonResponse([{ id: 3, sessionId: 7, amount: 29.75, currency: 'TRY', paymentStatus: 'SIMULATED_PAID', createdAt: new Date().toISOString() }])
       }
       return jsonResponse({})
     })
@@ -160,7 +160,7 @@ describe('Charging and billing screens (Student 3)', () => {
     await user.click(await screen.findByRole('button', { name: 'Stop charging' }))
 
     expect(await screen.findByText('2.500 kWh')).toBeInTheDocument()
-    expect(await screen.findByText('PAID')).toBeInTheDocument()
+    expect(await screen.findByText('SIMULATED_PAID')).toBeInTheDocument()
     expect(requestedPaths(fetchMock)).toContain('/api/billing/bills?sessionId=7')
     const start = fetchMock.mock.calls.find(([input]) => String(input) === '/api/charging/sessions')
     expect(JSON.parse(start[1].body)).toEqual({ reservationId: 11 })
@@ -170,7 +170,7 @@ describe('Charging and billing screens (Student 3)', () => {
   it('shows the billing history', async () => {
     signIn()
     stubFetch(() => jsonResponse([
-      { id: 3, sessionId: 7, sessionCompletedAt: '2026-12-10T10:00:00Z', energyKwh: 2.5, pricePerKwh: 11.9, amount: 29.75, currency: 'TRY', paymentStatus: 'PAID' },
+      { id: 3, sessionId: 7, sessionCompletedAt: '2026-12-10T10:00:00Z', energyKwh: 2.5, pricePerKwh: 11.9, amount: 29.75, currency: 'TRY', paymentStatus: 'SIMULATED_PAID' },
     ]))
     renderAt('/billing/history')
     expect(await screen.findByText('#3')).toBeInTheDocument()
