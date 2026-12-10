@@ -5,8 +5,8 @@
 body {
   margin: 0;
   font-family: Inter, Arial, sans-serif;
-  background: #f5f7f6;
-  color: #17231d;
+  background: #17121A;
+  color: #F5F0FF;
 }
 
 button,
@@ -21,12 +21,12 @@ select {
 
 .navbar {
   height: 72px;
-  background: white;
+  background: #0D0A14;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 7%;
-  border-bottom: 1px solid #e4e9e6;
+  border-bottom: 1px solid #2A1E3D;
 }
 
 .logo {
@@ -35,7 +35,7 @@ select {
 }
 
 .logo span {
-  color: #19a463;
+  color: #FF6F61;
 }
 
 .navbar nav {
@@ -45,31 +45,78 @@ select {
 
 .navbar nav a {
   text-decoration: none;
-  color: #53615a;
+  color: #C9B6C2;
   font-size: 14px;
 }
 
 .login-btn,
 .secondary-btn {
-  background: white;
-  border: 1px solid #cfd8d2;
+  background: #0D0A14;
+  color: #F5F0FF;
+  border: 1px solid #7C4DFF;
   padding: 10px 20px;
   border-radius: 9px;
   cursor: pointer;
 }
 
 .hero-section {
-  max-width: 1180px;
-  margin: auto;
-  padding: 90px 30px 70px;
-  display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
-  gap: 70px;
+  position: relative;
+  min-height: 720px;
+  max-width: none;
+  margin: 0;
+  padding: 110px 7%;
+  display: flex;
   align-items: center;
+  background-image:
+    linear-gradient(90deg, rgba(23, 18, 26, 0.94) 0%, rgba(23, 18, 26, 0.72) 42%, rgba(23, 18, 26, 0.08) 78%),
+    linear-gradient(0deg, rgba(23, 18, 26, 0.45), rgba(23, 18, 26, 0.05)),
+    url("/images/sunset-current-hero.png");
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 720px;
+}
+
+.hero-section h1 {
+  color: #F5F0FF;
+  font-size: 68px;
+  line-height: 1.02;
+  margin: 15px 0 25px;
+}
+
+.hero-section h1 span {
+  color: #FF6F61;
+}
+
+.hero-section .hero-text {
+  color: #F0DDE1;
+  max-width: 620px;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+.hero-section .primary-btn {
+  background: #FF6F61;
+  color: #17121A;
+  padding: 16px 28px;
+  border-radius: 10px;
+  font-size: 16px;
+  margin-top: 18px;
+  box-shadow: 0 10px 30px rgba(255, 111, 97, 0.28);
+}
+
+.hero-section .primary-btn:hover {
+  background: #A78BFA;
+  transform: translateY(-2px);
 }
 
 .eyebrow {
-  color: #19a463;
+  color: #FF6F61;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -82,18 +129,18 @@ h1 {
 }
 
 h1 span {
-  color: #19a463;
+  color: #FF6F61;
 }
 
 .hero-text {
   max-width: 560px;
-  color: #68756e;
+  color: #C4B8D9;
   font-size: 18px;
   line-height: 1.7;
 }
 
 .primary-btn {
-  background: #19a463;
+  background: #FF6F61;
   color: white;
   border: none;
   padding: 14px 24px;
@@ -105,11 +152,11 @@ h1 span {
 
 .primary-btn:hover,
 .reserve-btn:hover {
-  background: #12824d;
+  background: #E85A4F;
 }
 
 .hero-card {
-  background: #17231d;
+  background: #171124;
   color: white;
   border-radius: 24px;
   padding: 45px;
@@ -123,7 +170,7 @@ h1 span {
 
 .charging-icon {
   font-size: 40px;
-  color: #35d58a;
+  color: #FF9A8F;
 }
 
 .hero-card h3 {
@@ -131,11 +178,11 @@ h1 span {
 }
 
 .hero-card p {
-  color: #aab8b0;
+  color: #C4B8D9;
 }
 
 .stations-section {
-  background: white;
+  background: #0D0A14;
   padding: 70px 7%;
 }
 
@@ -161,10 +208,10 @@ h2 {
 }
 
 .station-card {
-  border: 1px solid #e1e8e3;
+  border: 1px solid #2A1E3D;
   border-radius: 16px;
   padding: 25px;
-  background: #fbfcfb;
+  background: #171124;
 }
 
 .station-top {
@@ -178,7 +225,7 @@ h2 {
 }
 
 .station-card p {
-  color: #748078;
+  color: #C4B8D9;
 }
 
 .available,
@@ -191,13 +238,13 @@ h2 {
 }
 
 .available {
-  background: #dcf8e9;
-  color: #12824d;
+  background: #4A2630;
+  color: #E85A4F;
 }
 
 .busy {
-  background: #fce3e3;
-  color: #c33c3c;
+  background: #4A2630;
+  color: #A78BFA;
 }
 
 .station-info {
@@ -206,7 +253,7 @@ h2 {
   flex-wrap: wrap;
   margin: 20px 0;
   font-size: 13px;
-  color: #59665f;
+  color: #C9B6C2;
 }
 
 .reserve-btn,
@@ -220,13 +267,13 @@ h2 {
 }
 
 .reserve-btn {
-  background: #19a463;
+  background: #FF6F61;
   color: white;
 }
 
 .disabled-btn {
-  background: #e8ece9;
-  color: #8a938e;
+  background: #332A35;
+  color: #9E8E98;
   cursor: not-allowed;
 }
 
@@ -234,7 +281,7 @@ h2 {
   max-width: 1180px;
   margin: 70px auto;
   padding: 35px;
-  background: #eaf7ef;
+  background: #3A2635;
   border-radius: 18px;
   display: flex;
   justify-content: space-between;
@@ -242,11 +289,12 @@ h2 {
 }
 
 .reservation-section p {
-  color: #68756e;
+  color: #C4B8D9;
 }
 
 .modal-overlay {
   position: fixed;
+  z-index: 1000;
   inset: 0;
   background: rgba(10, 20, 15, 0.55);
   display: flex;
@@ -257,14 +305,16 @@ h2 {
 
 .modal {
   position: relative;
+  z-index: 1001;
   width: 100%;
   max-width: 470px;
-  background: white;
+  background: #0D0A14;
   border-radius: 18px;
   padding: 35px;
 }
 
 .close-btn {
+  color: #F5F0FF;
   position: absolute;
   right: 18px;
   top: 15px;
@@ -285,7 +335,7 @@ h2 {
 .modal input {
   width: 100%;
   padding: 12px;
-  border: 1px solid #ccd5cf;
+  border: 1px solid #5B3FA3;
   border-radius: 8px;
 }
 
@@ -332,8 +382,8 @@ h2 {
   align-items: center;
   gap: 20px;
   padding: 18px 20px;
-  background: white;
-  border: 1px solid #e4e9e6;
+  background: #0D0A14;
+  border: 1px solid #2A1E3D;
   border-radius: 14px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
 }
@@ -361,4 +411,45 @@ h2 {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+.toast {
+  position: fixed;
+  top: 92px;
+  right: 28px;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  background: #171124;
+  color: #F5F0FF;
+  border: 1px solid #7C4DFF;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(124, 77, 255, 0.35);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.toast span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #7C4DFF;
+  color: white;
+  font-weight: 800;
+}
+
+.station-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 320px;
+}
+
+.station-card .reserve-btn,
+.station-card .disabled-btn {
+  margin-top: auto;
 }
