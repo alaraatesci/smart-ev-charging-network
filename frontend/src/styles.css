@@ -107,3 +107,21 @@ h1 { font-size: 2rem; font-weight: 800; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+
+/* Hero banner from Student 2's design (photo: public/images/sunset-current-hero.png). Full width of the window. */
+.hero-section {
+  margin: -1.5rem calc(50% - 50vw) 2rem; padding: 90px 7%; min-height: 460px;
+  display: flex; align-items: center;
+  background-image:
+    linear-gradient(90deg, rgba(23, 18, 26, 0.94) 0%, rgba(23, 18, 26, 0.72) 42%, rgba(23, 18, 26, 0.08) 78%),
+    linear-gradient(0deg, rgba(23, 18, 26, 0.45), rgba(23, 18, 26, 0.05)),
+    url('/images/sunset-current-hero.png');
+  background-size: cover; background-position: center;
+}
+.hero-content { max-width: 720px; }
+.eyebrow { color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 1.5px; margin: 0; }
+.hero-title { color: var(--text); font-size: clamp(2.4rem, 6vw, 4.25rem); font-weight: 800; line-height: 1.02; margin: 15px 0 25px; }
+.hero-title span { color: var(--accent); }
+.hero-text { color: #f0dde1; max-width: 620px; font-size: 18px; line-height: 1.7; margin: 0; }
+.hero-cta { margin-top: 1.5rem; padding: 0.9rem 1.6rem; font-size: 1rem; box-shadow: 0 10px 30px rgba(255, 111, 97, 0.28); }
+.app { overflow-x: clip; }
