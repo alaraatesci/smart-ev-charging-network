@@ -13,39 +13,63 @@ public class ReservationController {
 
     private final ReservationService reservationService;
     private final JwtService jwtService;
+
     public ReservationController(ReservationService reservationService, JwtService jwtService) {
         this.jwtService = jwtService;
         this.reservationService = reservationService;
     }
 
     @PostMapping
-    public ResponseEntity<Reservation> createReservation(
+    public ResponseEntity<ReservationResponse> createReservation(
             @RequestHeader("Authorization") String authHeader,
             @RequestBody Reservation reservation) {
+
         String token = authHeader.substring(7);
         Long userId = jwtService.extractUserId(token);
+
         reservation.setUserId(userId);
+
         return ResponseEntity.ok(
-                reservationService.createReservation(reservation)
+                ReservationResponse.from(reservationService.createReservation(reservation))
         );
     }
+
     @GetMapping("/user")
-    public ResponseEntity<List<Reservation>> getUserReservations(
+    public ResponseEntity<List<ReservationResponse>> getUserReservations(
             @RequestHeader("Authorization") String authHeader) {
+
         String token = authHeader.substring(7);
         Long userId = jwtService.extractUserId(token);
+
         return ResponseEntity.ok(
-                reservationService.getReservationsByUser(userId)
+                reservationService.getReservationsByUser(userId).stream().map(ReservationResponse::from).toList()
         );
     }
-    @PutMapping("/{id}/cancel")
-    public ResponseEntity<Reservation> cancelReservation(
+
+    /** Used by Charging Service (with the user's forwarded token) and by the frontend. Owner only. */
+    @GetMapping("/{id}")
+    public ResponseEntity<ReservationResponse> getReservation(
             @RequestHeader("Authorization") String authHeader,
             @PathVariable Long id) {
+
         String token = authHeader.substring(7);
         Long userId = jwtService.extractUserId(token);
+
         return ResponseEntity.ok(
-                reservationService.cancelReservation(id, userId)
+                ReservationResponse.from(reservationService.getReservationForUser(id, userId))
+        );
+    }
+
+    @PutMapping("/{id}/cancel")
+    public ResponseEntity<ReservationResponse> cancelReservation(
+            @RequestHeader("Authorization") String authHeader,
+            @PathVariable Long id) {
+
+        String token = authHeader.substring(7);
+        Long userId = jwtService.extractUserId(token);
+
+        return ResponseEntity.ok(
+                ReservationResponse.from(reservationService.cancelReservation(id, userId))
         );
     }
 }
