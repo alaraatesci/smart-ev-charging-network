@@ -1,0 +1,72 @@
+# Charging Service configuration.
+# Secrets have no defaults: CHARGING_DB_PASSWORD, RABBITMQ_PASSWORD and JWT_SECRET must be provided
+# through environment variables (see charging-billing-local/.env.example).
+
+server:
+  port: ${CHARGING_SERVICE_PORT:8083}
+
+spring:
+  application:
+    name: charging-service
+  datasource:
+    url: ${CHARGING_DB_URL:jdbc:postgresql://localhost:5432/charging_db}
+    username: ${CHARGING_DB_USERNAME:charging_user}
+    password: ${CHARGING_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is created by Flyway (src/main/resources/db/migration)
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:ev_app}
+    password: ${RABBITMQ_PASSWORD}
+    # Publisher confirms + returns: an outbox event is marked SENT only after the broker acks it
+    # and routes it to at least one queue.
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:}
+    audience: ${JWT_AUDIENCE:}
+    user-id-claim: ${JWT_USER_ID_CLAIM:sub}
+
+reservation-service:
+  base-url: ${RESERVATION_SERVICE_URL:http://localhost:8082}
+  connect-timeout: ${RESERVATION_CONNECT_TIMEOUT:2s}
+  read-timeout: ${RESERVATION_READ_TIMEOUT:3s}
+  max-attempts: ${RESERVATION_MAX_ATTEMPTS:3}
+  retry-delay: 200ms
+  approved-statuses: ${RESERVATION_APPROVED_STATUSES:CONFIRMED}
+
+charging:
+  simulation:
+    power-kw: ${CHARGING_SIMULATION_POWER_KW:22}
+  messaging:
+    exchange: ev.charging.events
+    routing-key: charging.session.completed
+    confirm-timeout: 5s
+    batch-size: 50
+  outbox:
+    publisher-enabled: ${CHARGING_OUTBOX_PUBLISHER_ENABLED:true}
+    publish-interval-ms: ${CHARGING_OUTBOX_PUBLISH_INTERVAL_MS:2000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true   # /actuator/health/liveness and /actuator/health/readiness
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
