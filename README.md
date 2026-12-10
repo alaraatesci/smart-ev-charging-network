@@ -3,14 +3,18 @@
 A microservice system that lets EV drivers browse charging stations, reserve a charging point, run a
 simulated charging session and receive a simulated bill.
 
-This repository currently contains **Student 1's scope**: Station Service, the station screens, the shared
-React shell and API routing, and the shared Docker Compose and GitHub Actions setup. Reservation (Student 2)
-and Charging/Billing (Student 3) have documented integration points. See [docs/INTEGRATION.md](docs/INTEGRATION.md).
+| Part | Owner | Folder |
+|---|---|---|
+| Station Service, station screens, shared React shell and routing, Docker Compose, CI | Student 1 | `station-service/`, `frontend/`, root files |
+| Reservation Service (users, JWT login, reservations, availability), login and reservation screens | Student 2 | `reservation-service/`, `frontend/src/features/reservations/` |
+| Charging and Billing services (RabbitMQ event), charging and billing screens | Student 3 | `charging-service/`, `billing-service/`, `frontend/src/features/charging/`, `billing/` |
+
+How the parts were joined, and the changes made to each, are in [docs/INTEGRATION.md](docs/INTEGRATION.md).
 
 | Document | Contents |
 |---|---|
 | [docs/STATION_API.md](docs/STATION_API.md) | Station API, examples, errors, data ownership, availability and pricing handoffs |
-| [docs/INTEGRATION.md](docs/INTEGRATION.md) | Contracts and steps for Student 2 and Student 3 (routes, proxy, Compose, CI, React) |
+| [docs/INTEGRATION.md](docs/INTEGRATION.md) | End-to-end flow, contracts, frontend routes, changes made to each student's code |
 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) | Test scope, the checks that were actually run, and their results |
 | [docs/DEMO.md](docs/DEMO.md) | Reproducible demo script |
 
@@ -22,11 +26,13 @@ Browser ──► React app (Vite dev server :5173  |  nginx container :5173 in 
               ├─ /api/charging-points/{id}/availability ──► Reservation Service :8082  (Student 2)
               ├─ /api/charging-points/**, /api/stations/** ─► Station Service     :8081  (Student 1)
               ├─ /api/reservations/**, /api/auth/** ───────► Reservation Service :8082  (Student 2)
-              ├─ /api/charging-sessions/** ────────────────► Charging Service    :8083  (Student 3)
-              └─ /api/bills/** ────────────────────────────► Billing Service     :8084  (Student 3)
+              ├─ /api/charging/** ─────────────────────────► Charging Service    :8083  (Student 3)
+              └─ /api/billing/** ──────────────────────────► Billing Service     :8084  (Student 3)
 
-Reservation ──REST──► Station   GET /api/charging-points/{id} (status + pricePerKwh/currency snapshot)
-Charging ──RabbitMQ ChargingSessionCompleted──► Billing   (Student 3)
+Reservation ──REST──► Station      GET /api/charging-points/{id} (status + pricePerKwh/currency snapshot)
+Charging ───REST + forwarded JWT──► Reservation  GET /api/reservations/{id} (owner, ACTIVE, time window)
+Charging ──RabbitMQ ChargingSessionCompleted (transactional outbox)──► Billing (creates the bill)
+JWT: issued by Reservation (HS256, sub = userId), validated by Charging and Billing with the shared secret
 
 PostgreSQL 17 (one container): station_db | reservation_db | charging_db | billing_db
                                 each with its own login role, so no service can read another's database
@@ -47,7 +53,8 @@ Station `/api/charging-points` prefix. A hosted demo needs its own routing confi
 | springdoc-openapi | 3.2.1 (built against Spring Boot 4.2.0; verified by tests and the running service) |
 | Maven | 3.9.11 via Maven Wrapper (`./mvnw`, no local Maven install needed) |
 | PostgreSQL | 17 (Alpine) · Flyway migrations · H2 (PostgreSQL mode) for fast tests · Testcontainers |
-| RabbitMQ | 4 with the management plugin (Alpine). Used by Student 3 |
+| RabbitMQ | 4 with the management plugin (Alpine). Charging -> Billing event |
+| Reservation / Charging / Billing | Spring Boot 4 services from Student 2 and Student 3 (see each `pom.xml`) |
 | Node.js | 24 in Docker and CI (`>=22` locally; developed on Node 26) |
 | React / React Router / Vite | 19.3 / 8.5 (declarative mode, `react-router` package) / 8.4, JavaScript (JSX) |
 | Tests (frontend) | Vitest 5, Testing Library, jsdom · ESLint 10 |
@@ -81,8 +88,10 @@ Frontend dev proxy targets (`frontend/.env.example`): `STATION_API_URL`, `RESERV
 
 Host ports in Compose (all set in `.env`): `STATION_HOST_PORT=8081`, `RESERVATION_HOST_PORT=8082`,
 `CHARGING_HOST_PORT=8083`, `BILLING_HOST_PORT=8084`, `FRONTEND_HOST_PORT=5173`, `POSTGRES_HOST_PORT=5432`,
-`RABBITMQ_HOST_PORT=5672`, `RABBITMQ_UI_HOST_PORT=15672`. Inside the Compose network, every backend listens on
-container port **8080** and is reached by service name, for example `http://station-service:8080`.
+`RABBITMQ_HOST_PORT=5672`, `RABBITMQ_UI_HOST_PORT=15672`. Inside the Compose network the services are reached by
+service name and their own port: `station-service:8080`, `reservation-service:8082`, `charging-service:8083`,
+`billing-service:8084`. The environment variables of every service are listed in
+[docs/INTEGRATION.md](docs/INTEGRATION.md#environment-variables-per-service-compose).
 
 ## Local startup
 
@@ -90,35 +99,37 @@ container port **8080** and is reached by service name, for example `http://stat
 
 ```bash
 cp .env.example .env                                   # first time only; set real local passwords
-docker compose up -d --build --wait                    # PostgreSQL, RabbitMQ, Station Service, frontend
-docker compose --profile reservation-stub up -d --build --wait   # same + LOCAL DEMO availability stub
+docker compose up -d --build --wait                    # PostgreSQL, RabbitMQ, 4 services, frontend
 docker compose ps                                      # all services should be "healthy"
-docker compose logs -f station-service                 # follow logs
+./scripts/e2e-smoke.sh                                 # register -> reserve -> charge -> bill, through nginx
+docker compose logs -f reservation-service             # follow logs of one service
 docker compose down                                    # stop (data is kept)
 docker compose down -v                                 # stop and delete databases (re-initialise on next up)
 ```
 
-Open http://localhost:5173 for the app and http://localhost:8081/swagger-ui.html for the Station API.
+Open http://localhost:5173 for the app. API documentation: http://localhost:8081/swagger-ui.html (Station),
+http://localhost:8082/swagger-ui.html (Reservation), http://localhost:8083/swagger-ui.html (Charging),
+http://localhost:8084/swagger-ui.html (Billing). RabbitMQ management: http://localhost:15672.
 
 **Initialisation.** On the first start of an empty volume, `infra/postgres/init/01-create-service-databases.sh`
 creates one database and login role per service. When Station Service starts, Flyway creates its schema
 (`V1__create_station_schema.sql`) and loads the static sample dataset (`V2__insert_sample_data.sql`): 6 stations
-and 14 charging points with fixed IDs. A fresh database therefore always gets the same data. To reset it, run
+and 14 charging points with fixed IDs. A fresh database therefore always gets the same data. Reservation creates
+its tables with Hibernate; Charging and Billing use their own Flyway migrations. To reset everything, run
 `docker compose down -v`.
-
-The `reservation-stub` profile is a **local demo stub only** (`dev-stubs/reservation-availability-stub.mjs`). It
-answers `GET /api/charging-points/{id}/availability` under the network alias `reservation-service` until Student
-2's service exists. Start it with `RESERVATION_STUB_MODE=error` to demonstrate the "Unable to check" state.
 
 ### Option B: develop locally with hot reload
 
 ```bash
-docker compose up -d --wait postgres                   # database only
-set -a; source .env; set +a                            # export STATION_DB_PASSWORD etc. into this shell
-./mvnw -pl station-service spring-boot:run             # Station Service on http://localhost:8081
+docker compose up -d --wait postgres rabbitmq          # infrastructure only
+set -a; source .env; set +a                            # export passwords and JWT_SECRET into this shell
+./mvnw -pl station-service spring-boot:run             # :8081 (each service in its own terminal)
+RESERVATION_DB_URL=jdbc:postgresql://localhost:5432/reservation_db ./mvnw -pl reservation-service spring-boot:run   # :8082
+CHARGING_DB_USERNAME=$CHARGING_DB_USER RABBITMQ_USERNAME=$RABBITMQ_USER RESERVATION_APPROVED_STATUSES=ACTIVE \
+  ./mvnw -pl charging-service spring-boot:run          # :8083
+BILLING_DB_USERNAME=$BILLING_DB_USER RABBITMQ_USERNAME=$RABBITMQ_USER ./mvnw -pl billing-service spring-boot:run   # :8084
 npm --prefix frontend ci
-npm --prefix frontend run stub:reservation             # optional, separate terminal: stub on :8082
-npm --prefix frontend run dev                          # React app on http://localhost:5173
+npm --prefix frontend run dev                          # React app on http://localhost:5173 (Vite proxy)
 ```
 
 If the Compose frontend is running, stop it first (`docker compose stop frontend`) because both use port 5173.
@@ -126,18 +137,20 @@ If the Compose frontend is running, stop it first (`docker compose stop frontend
 ## Build and test
 
 ```bash
-./mvnw -pl station-service verify         # unit, H2 integration and Testcontainers PostgreSQL tests
-./mvnw verify                             # all Maven modules listed in the root pom.xml
+./mvnw verify                             # all four services (unit, H2 and Testcontainers tests)
+./mvnw -pl reservation-service verify     # one service
 npm --prefix frontend run lint
 npm --prefix frontend test
 npm --prefix frontend run build
 npm --prefix frontend run verify:proxy    # real Vite proxy + stub backends: route checks
 docker compose config --quiet             # validate Compose (needs .env)
+./scripts/e2e-smoke.sh                    # whole system, after docker compose up (needs curl and jq)
 ```
 
 On macOS with Colima, Testcontainers needs:
 `export DOCKER_HOST=unix://$HOME/.colima/default/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
-Without Docker, the PostgreSQL container test is skipped and every other test still runs.
+Without Docker, Station's PostgreSQL container test is skipped. Charging and Billing need Docker for their
+Testcontainers tests.
 
 ## CI
 
@@ -145,10 +158,9 @@ Without Docker, the PostgreSQL container test is skipped and every other test st
 
 | Job | What it does |
 |---|---|
-| `backend` (matrix) | `./mvnw -pl <module> verify` with JDK 21 and a Maven cache. Currently `station-service` only; Reservation, Charging and Billing are commented out as **pending integration** |
+| `backend` (matrix) | `./mvnw -pl <module> verify` with JDK 21 and a Maven cache, for all four services |
 | `frontend` | `npm ci` (from `package-lock.json`), lint, test, build, `verify:proxy` |
-| `docker` | `cp .env.example .env`, `docker compose config`, image builds, starts the stack with the stub and runs smoke tests with `curl` |
-| `integration-status` | Writes the list of present and pending modules to the job summary |
+| `docker` | `cp .env.example .env` with a JWT secret generated for the run, `docker compose config`, builds all images, starts the whole stack and runs `scripts/e2e-smoke.sh` |
 
 The workflow publishes no images and deploys nothing. It runs on pull requests and on pushes to `main`.
 **Status:** no GitHub Actions run has been observed yet. Only the equivalent commands were run locally; see
@@ -168,8 +180,9 @@ The brief requires deployment on free resources only, or a reproducible local Do
 
 ## Known limitations
 
-- Reservation, Charging and Billing services are not in this repository yet. Their Compose, CI and Maven entries
-  are prepared as commented templates.
+- Integration limitations (Reservation schema via Hibernate, no database lock on reservation conflicts,
+  reservations not marked `COMPLETED` after charging, simulated energy and payment) are listed in
+  [docs/INTEGRATION.md](docs/INTEGRATION.md#known-limitations).
 - The availability shown in the UI is a snapshot at lookup time from the Reservation API. Reservation must check
   again when a reservation is created.
 - There is no batch availability endpoint yet. The UI checks only candidate points (operational and matching the
@@ -182,8 +195,9 @@ The brief requires deployment on free resources only, or a reproducible local Do
 
 ## AI assistance disclosure
 
-Claude Code (Anthropic, model Claude Opus 5.5) was used in December 2026 to scaffold and implement this scope:
-Station Service code and tests, the React shell and station screens, the proxy and nginx routing, Dockerfiles,
-Docker Compose, the GitHub Actions workflow and these documents. Student 1 reviewed, ran and verified the result
-and must be able to explain every part of it. The provisional decisions listed in
-[docs/INTEGRATION.md](docs/INTEGRATION.md#provisional-decisions-to-confirm) still need team confirmation.
+Claude Code (Anthropic, model Claude Opus 5.5) was used in December 2026 to scaffold and implement Student 1's
+scope (Station Service code and tests, the React shell and station screens, the proxy and nginx routing,
+Dockerfiles, Docker Compose, the GitHub Actions workflow and these documents) and to integrate the three parts:
+the compatibility changes to the Reservation Service, moving the teammates' screens into the shared app, and
+the end-to-end test. Each student reviews and must be able to explain their own part and the changes made to it
+(listed in [docs/INTEGRATION.md](docs/INTEGRATION.md)).

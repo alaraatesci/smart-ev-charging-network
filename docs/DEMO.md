@@ -1,54 +1,49 @@
-# Demo script: station browsing and reservation handoff (about 5 minutes)
+# Demo script: the whole system (about 10 minutes)
 
 ## Setup (before the demo)
 
 ```bash
-cp .env.example .env        # first time only, set local passwords
-docker compose --profile reservation-stub up -d --build --wait
+cp .env.example .env        # first time only, set local passwords and a JWT secret (openssl rand -base64 48)
+docker compose up -d --build --wait
 docker compose ps           # all services healthy
+./scripts/e2e-smoke.sh      # optional: proves the full flow works before the audience arrives
 ```
 
-Tell the audience what is real and what is simulated. Station Service, PostgreSQL, nginx routing and RabbitMQ
-are real. Date-based availability comes from a **local stub** of Reservation's API until Student 2's service is
-integrated.
+Say what is real and what is simulated. Real: the four Spring Boot services, PostgreSQL (one database per
+service), RabbitMQ, JWT authentication and nginx routing. Simulated: the charging energy (fixed power x
+duration) and the payment (every bill is `SIMULATED_PAID`).
 
 ## Steps
 
-1. **Architecture (30 s).** Show the README diagram. Station owns stations, points, physical status and the
-   current tariff. Reservation owns time-window availability and the tariff snapshot.
-2. **Browse.** Open http://localhost:5173. Six stations are shown, each with its points: connector, kW,
-   TRY/kWh and operating status (Operational or Out of order).
-3. **Filter by location.** Type `atasehir` and click Search. Two stations remain. The URL now holds the filters,
-   so the page can be shared.
-4. **Combined filters (same-point rule).** Clear the filters, choose Connector `CCS2` and Status
-   `Operational`, and click Search. Stations 1, 2 and 5 are shown. Point out that Besiktas (station 4) is
-   **not** listed: its CCS2 point is out of order, and its operational point is CHAdeMO.
-5. **Empty and invalid input.** Search for location `Trabzon` to show the empty state. Set an end time before
-   the start time to show "The start time must be before the end time." (no availability call is made).
-6. **Time-window availability.** Choose a valid window (for example tomorrow 12:00 to 13:00) and click Search.
-   The Booking availability column shows "Free in selected time" or "Booked in selected time". Out-of-order
-   points show "Not bookable" and are never sent to Reservation. Read out the note: *availability as of this
-   lookup; Reservation checks again on submit*.
-7. **Station details.** Open *Kadikoy Moda Charging Hub*. Show the address, coordinates, three points, the
-   CHAdeMO point out of order with Reserve disabled, and the window carried over from the list.
-8. **Reserve handoff.** Click **Reserve** on a free point. The app opens
-   `/reservations/new?chargingPointId=…&start=…&end=…`. Student 2's page will take over here (placeholder for now).
-9. **Reservation API failure.** Run
-   `RESERVATION_STUB_MODE=error docker compose --profile reservation-stub up -d --wait reservation-stub`
-   and reload the detail page. The points show "Unable to check" with a warning. This is not the same as
-   booked, and Reserve stays possible. Switch back with
-   `docker compose --profile reservation-stub up -d --wait reservation-stub`.
-10. **API docs and errors.** Open http://localhost:8081/swagger-ui.html and try `GET /api/charging-points/{id}`
-    with `2`, then `999` (404 problem+json). Try `GET /api/stations` with `connectorType=TESLA` (400 with the
-    allowed values).
-11. **Routing proof (optional).** In a terminal, show that one prefix is served by two different services:
-    ```bash
-    curl -i "http://localhost:5173/api/charging-points/2/availability?start=2026-12-10T09:00:00Z&end=2026-12-10T10:00:00Z" | grep -iE "x-stub|available"
-    curl -s http://localhost:5173/api/charging-points/2
-    ```
+1. **Architecture (1 min).** Show the README diagram: Station owns stations, points and the current tariff;
+   Reservation owns users, JWT login and time-window availability; Charging owns sessions; Billing owns bills and
+   reacts to the RabbitMQ event.
+2. **Browse (Student 1).** Open http://localhost:5173. Six stations with their points: connector, kW, TRY/kWh and
+   status. Filter by location `atasehir`, then by Connector `CCS2` + Status `Operational` (Besiktas disappears:
+   its CCS2 point is out of order).
+3. **Availability.** Choose a window that starts now and ends in an hour, click Search: each operational point
+   shows "Free in selected time" (answered by Reservation Service through the same `/api/charging-points` prefix).
+4. **Reserve without an account.** Open *Kadikoy Moda Charging Hub*, click **Reserve** on point 2. The app asks
+   to sign in and keeps the target page.
+5. **Register and sign in (Student 2).** Create an account, sign in. The app returns to the reservation page,
+   showing the current price that will be locked.
+6. **Confirm the reservation.** My reservations shows it as `ACTIVE` with the locked price. Go back to the
+   station and search the same window again: point 2 is now "Booked in selected time".
+7. **Conflict.** Open a private window, register a second user and try to reserve the same point and window:
+   *Charging point is already reserved for this time.* (409).
+8. **Start charging (Student 3).** In My reservations click **Start charging**, then **Start charging** again on
+   the charging page. The session is `ACTIVE` and the elapsed time counts up.
+9. **Stop charging and invoice.** Wait about 10 seconds and click **Stop charging**. Energy and duration appear;
+   *Preparing your invoice…* turns into the invoice a moment later (Charging -> RabbitMQ -> Billing). Optional:
+   show the exchange `ev.charging.events` and queue `billing.charging-session-completed` at
+   http://localhost:15672.
+10. **History.** Open Charging history and Billing history. The second user sees none of these sessions or bills.
+11. **Cancel.** Make a reservation for tomorrow and cancel it; it moves to History as `CANCELLED`.
+12. **APIs.** Swagger UI on ports 8081 to 8084. Show a problem+json error, for example
+    `GET http://localhost:8081/api/charging-points/999` (404).
 
 ## Teardown
 
 ```bash
-docker compose --profile reservation-stub down      # add -v to delete the databases
+docker compose down        # add -v to delete the databases
 ```
