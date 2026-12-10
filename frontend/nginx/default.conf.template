@@ -42,12 +42,12 @@ server {
         proxy_pass $upstream;
     }
     # 4. Charging Service.
-    location ~ ^/api/charging-sessions(/|$) {
+    location ~ ^/api/charging(/|$) {
         set $upstream ${CHARGING_UPSTREAM};
         proxy_pass $upstream;
     }
     # 5. Billing Service.
-    location ~ ^/api/bills(/|$) {
+    location ~ ^/api/billing(/|$) {
         set $upstream ${BILLING_UPSTREAM};
         proxy_pass $upstream;
     }

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import App from '../App.jsx'
 import { AuthProvider } from '../auth/AuthContext.jsx'
+import { setSession } from '../shared/auth/authStore.js'
 import { jsonResponse, problemResponse, requestedPaths, STATIONS, stubFetch } from '../test/fixtures.js'
 
 function renderAt(path) {
@@ -47,8 +48,10 @@ describe('StationDetailPage', () => {
   })
 
   it('checks availability for operational points and hands off to the reservation flow', async () => {
+    setSession({ token: 'header.eyJzdWIiOiI1In0.signature', user: { id: '5', email: 'driver@example.com' } })
     const fetchMock = stubFetch((url) => {
       if (url.pathname === '/api/stations/1') return jsonResponse(STATIONS[0])
+      if (url.pathname === '/api/charging-points/2') return jsonResponse(STATIONS[0].chargingPoints[1])
       return jsonResponse({ available: url.pathname.startsWith('/api/charging-points/2/') })
     })
     const user = userEvent.setup()
@@ -68,8 +71,8 @@ describe('StationDetailPage', () => {
 
     await user.click(screen.getByRole('link', { name: 'Reserve charging point 2' }))
     expect(await screen.findByRole('heading', { name: 'New reservation' })).toBeInTheDocument()
-    expect(screen.getByTestId('handoff-point')).toHaveTextContent('2')
-    expect(screen.getByTestId('handoff-start')).toHaveTextContent('2026-12-10T09:00:00Z')
-    expect(screen.getByTestId('handoff-end')).toHaveTextContent('2026-12-10T10:00:00Z')
+    expect(await screen.findByTestId('reservation-point')).toHaveTextContent('#2')
+    expect(screen.getByLabelText('Start')).toHaveValue('2026-12-10T09:00')
+    expect(screen.getByLabelText('End')).toHaveValue('2026-12-10T10:00')
   })
 })

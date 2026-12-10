@@ -3,13 +3,14 @@ import { useAuth } from '../auth/AuthContext.jsx'
 
 const NAV_ITEMS = [
   { to: '/stations', label: 'Stations' },
-  { to: '/reservations', label: 'Reservations' },
-  { to: '/charging', label: 'Charging' },
-  { to: '/billing', label: 'Billing' },
+  { to: '/reservations', label: 'My reservations', end: true },
+  { to: '/charging', label: 'Charging', end: true },
+  { to: '/charging/history', label: 'Charging history' },
+  { to: '/billing/history', label: 'Billing' },
 ]
 
 export function Layout() {
-  const { isAuthenticated, user, signOut } = useAuth()
+  const { isAuthenticated, user, userId, signOut } = useAuth()
   return (
     <div className="app">
       <header className="app-header">
@@ -20,7 +21,7 @@ export function Layout() {
           <ul>
             {NAV_ITEMS.map((item) => (
               <li key={item.to}>
-                <NavLink to={item.to}>{item.label}</NavLink>
+                <NavLink to={item.to} end={item.end}>{item.label}</NavLink>
               </li>
             ))}
           </ul>
@@ -28,13 +29,16 @@ export function Layout() {
         <div className="session">
           {isAuthenticated ? (
             <>
-              <span className="muted">{user?.name || user?.email || 'Signed in'}</span>
+              <span className="muted">{user?.email || (userId ? `User #${userId}` : 'Signed in')}</span>
               <button type="button" className="button button--secondary" onClick={signOut}>
                 Sign out
               </button>
             </>
           ) : (
-            <NavLink to="/login">Sign in</NavLink>
+            <>
+              <NavLink to="/login">Sign in</NavLink>
+              <NavLink to="/register">Create account</NavLink>
+            </>
           )}
         </div>
       </header>
