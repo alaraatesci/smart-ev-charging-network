@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aggregator POM for the Smart EV Charging Network monorepo.
+  Each backend service is an independent Spring Boot application with its own parent
+  (spring-boot-starter-parent). This POM only lets `./mvnw verify` build every available module.
+
+  Modules: station-service (Student 1), reservation-service (Student 2),
+           charging-service and billing-service (Student 3).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>edu.yeditepe.comp301</groupId>
+    <artifactId>ev-charging-network</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+    <name>Smart EV Charging Network</name>
+
+    <modules>
+        <module>station-service</module>
+        <module>reservation-service</module>
+        <module>charging-service</module>
+        <module>billing-service</module>
+    </modules>
+</project>

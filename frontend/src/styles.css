@@ -1,0 +1,127 @@
+:root {
+  /* Dark theme from Student 2's reservation UI (frontend/src/App.css on the reservation-service branch). */
+  color-scheme: dark;
+  --bg: #17121a;
+  --header-bg: #0d0a14;
+  --surface: #171124;
+  --surface-2: #0d0a14;
+  --text: #f5f0ff;
+  --muted: #c4b8d9;
+  --border: #2a1e3d;
+  --input-border: #5b3fa3;
+  --accent: #ff6f61;          /* coral: primary actions and links */
+  --accent-hover: #e85a4f;
+  --accent-text: #17121a;     /* dark text on coral keeps contrast high */
+  --accent-2: #a78bfa;        /* purple: secondary actions, active navigation */
+  --accent-2-border: #7c4dff;
+  --ok-bg: #173a2c;
+  --ok-text: #7ee2b8;
+  --bad-bg: #4a2630;
+  --bad-text: #ff9a8f;
+  --warn-bg: #3d3218;
+  --warn-text: #f5c26b;
+  --info-bg: #2a2150;
+  --info-text: #c9b8ff;
+  font-family: Inter, Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: var(--accent); }
+h1 { margin: 0.5rem 0 1rem; font-size: 1.6rem; }
+h2 { font-size: 1.15rem; margin: 0 0 0.25rem; }
+
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.app-header {
+  display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+  padding: 0.9rem 7%; min-height: 72px; row-gap: 0.6rem; background: var(--header-bg); border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 800; font-size: 1.25rem; text-decoration: none; color: var(--text); }
+.app-header nav ul { display: flex; gap: 1rem; list-style: none; margin: 0; padding: 0; }
+.app-header nav ul { gap: 0.5rem 1.75rem; flex-wrap: wrap; }
+.app-header nav a { text-decoration: none; color: #c9b6c2; font-size: 0.9rem; white-space: nowrap; }
+.app-header nav a:hover { color: var(--text); }
+.app-header nav a.active { color: var(--accent); font-weight: 700; }
+.session a { color: var(--text); text-decoration: none; border: 1px solid var(--accent-2-border);
+  padding: 0.4rem 0.9rem; border-radius: 9px; font-size: 0.9rem; }
+.session a.active, .session a:hover { background: var(--accent-2-border); }
+.session { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+.app-main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.5rem 1.5rem 3rem; }
+.app-footer { padding: 1rem 1.5rem; text-align: center; font-size: 0.85rem; background: var(--header-bg);
+  border-top: 1px solid var(--border); }
+h1 { font-size: 2rem; font-weight: 800; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem; }
+.filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; }
+.filters label { display: flex; flex-direction: column; font-size: 0.9rem; gap: 0.25rem; }
+.filters input, .filters select { padding: 0.45rem 0.6rem; border: 1px solid var(--input-border); border-radius: 8px; font: inherit;
+  background: var(--surface-2); color: var(--text); }
+.filters input[type='checkbox'] { accent-color: var(--accent); }
+.filters .checkbox { flex-direction: row; align-items: center; gap: 0.4rem; }
+.window-fields { display: flex; gap: 1rem; border: 1px dashed var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; margin: 0; }
+.window-fields legend { font-size: 0.8rem; color: var(--muted); }
+.actions { display: flex; gap: 0.5rem; }
+
+.button {
+  display: inline-block; padding: 0.45rem 1rem; border-radius: 9px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 700; cursor: pointer;
+  text-decoration: none;
+}
+.button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.button:disabled { background: #332a35; border-color: #332a35; color: #9e8e98; cursor: not-allowed; }
+.button--secondary { background: var(--surface-2); color: var(--text); border-color: var(--accent-2-border); font-weight: 600; }
+.button--secondary:hover:not(:disabled) { background: var(--accent-2-border); border-color: var(--accent-2-border); }
+
+.station-list { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.address { margin: 0 0 0.5rem; }
+.muted { color: var(--muted); }
+.hint { color: var(--muted); font-size: 0.92rem; }
+.back-link { display: inline-block; margin-bottom: 0.5rem; }
+
+.points { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.points th, .points td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+.points th { color: var(--muted); font-weight: 600; }
+
+.badge { display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.badge--ok { background: var(--ok-bg); color: var(--ok-text); }
+.badge--bad { background: var(--bad-bg); color: var(--bad-text); }
+.badge--warn { background: var(--warn-bg); color: var(--warn-text); }
+
+.state { padding: 0.75rem 1rem; border-radius: 6px; margin: 0.75rem 0; }
+.state--loading { color: var(--muted); }
+.state--empty { background: var(--surface); border: 1px dashed var(--border); border-radius: 12px; }
+.state--empty p { margin: 0.25rem 0 0; }
+.state--error { background: var(--bad-bg); color: var(--bad-text); }
+.state--warn { background: var(--warn-bg); color: var(--warn-text); }
+.state p { margin: 0.25rem 0 0.5rem; }
+
+.placeholder { border-style: dashed; }
+.handoff { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+.handoff dt { font-weight: 600; }
+.handoff dd { margin: 0; font-family: ui-monospace, monospace; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* Hero banner from Student 2's design (photo: public/images/sunset-current-hero.png). Full width of the window. */
+.hero-section {
+  margin: -1.5rem calc(50% - 50vw) 2rem; padding: 90px 7%; min-height: 460px;
+  display: flex; align-items: center;
+  background-image:
+    linear-gradient(90deg, rgba(23, 18, 26, 0.94) 0%, rgba(23, 18, 26, 0.72) 42%, rgba(23, 18, 26, 0.08) 78%),
+    linear-gradient(0deg, rgba(23, 18, 26, 0.45), rgba(23, 18, 26, 0.05)),
+    url('/images/sunset-current-hero.png');
+  background-size: cover; background-position: center;
+}
+.hero-content { max-width: 720px; }
+.eyebrow { color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: 1.5px; margin: 0; }
+.hero-title { color: var(--text); font-size: clamp(2.4rem, 6vw, 4.25rem); font-weight: 800; line-height: 1.02; margin: 15px 0 25px; }
+.hero-title span { color: var(--accent); }
+.hero-text { color: #f0dde1; max-width: 620px; font-size: 18px; line-height: 1.7; margin: 0; }
+.hero-cta { margin-top: 1.5rem; padding: 0.9rem 1.6rem; font-size: 1rem; box-shadow: 0 10px 30px rgba(255, 111, 97, 0.28); }
+.app { overflow-x: clip; }

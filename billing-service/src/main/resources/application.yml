@@ -1,0 +1,64 @@
+# Billing Service configuration.
+# Secrets have no defaults: BILLING_DB_PASSWORD, RABBITMQ_PASSWORD and JWT_SECRET must be provided
+# through environment variables (see charging-billing-local/.env.example).
+
+server:
+  port: ${BILLING_SERVICE_PORT:8084}
+
+spring:
+  application:
+    name: billing-service
+  datasource:
+    url: ${BILLING_DB_URL:jdbc:postgresql://localhost:5432/billing_db}
+    username: ${BILLING_DB_USERNAME:billing_user}
+    password: ${BILLING_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # schema is created by Flyway (src/main/resources/db/migration)
+  flyway:
+    enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:ev_app}
+    password: ${RABBITMQ_PASSWORD}
+    listener:
+      simple:
+        acknowledge-mode: auto          # ack after the listener (and its DB transaction) finished
+        default-requeue-rejected: false # rejected messages go to the dead-letter queue, not back to the queue
+        retry:
+          enabled: true
+          max-retries: 2                # 1 delivery + 2 retries = 3 attempts for transient failures
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 5s
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:}
+    audience: ${JWT_AUDIENCE:}
+    user-id-claim: ${JWT_USER_ID_CLAIM:sub}
+
+billing:
+  messaging:
+    exchange: ev.charging.events
+    routing-key: charging.session.completed
+    queue: billing.charging-session-completed
+    dead-letter-exchange: ev.charging.events.dlx
+    dead-letter-queue: billing.charging-session-completed.dlq
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
