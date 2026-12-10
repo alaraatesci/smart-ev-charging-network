@@ -2,6 +2,7 @@ package reservation_service;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "reservations")
@@ -13,6 +14,9 @@ public class Reservation {
 
     private Long userId;
     private Long chargingPointId;
+
+    private BigDecimal pricePerKwh;
+    private String currency;
 
     private LocalDateTime startTime;
     private LocalDateTime endTime;
@@ -41,6 +45,22 @@ public class Reservation {
 
     public void setChargingPointId(Long chargingPointId) {
         this.chargingPointId = chargingPointId;
+    }
+
+    public BigDecimal getPricePerKwh() {
+        return pricePerKwh;
+    }
+
+    public void setPricePerKwh(BigDecimal pricePerKwh) {
+        this.pricePerKwh = pricePerKwh;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
     }
 
     public LocalDateTime getStartTime() {
