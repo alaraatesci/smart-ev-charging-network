@@ -29,25 +29,26 @@ the end-to-end test on the running Docker Compose stack, and manual walk-through
 
 ## Student 2: Reservation Service and reservation screens
 
-> **To complete (Student 2):** the brief asks for the tools used. Add the name of the AI tool(s) here, for
-> example `**Tool:** <name>`.
+**Tool:** ChatGPT (OpenAI).
 
-During the development of my assigned parts of the project, I used AI-based tools as a supporting resource for
-development and problem-solving.
+During the development of my assigned parts of the project, I used ChatGPT (OpenAI) as an AI-assisted development
+and learning tool.
 
-AI assistance was used mainly for:
+I used ChatGPT mainly for:
 
-- Understanding Spring Boot, REST API, JWT authentication, and frontend concepts.
-- Identifying and troubleshooting coding errors.
-- Getting suggestions for implementation approaches and debugging.
+- Understanding Spring Boot, REST API, JWT authentication, React frontend, and related programming concepts.
+- Troubleshooting and debugging errors encountered during development.
+- Getting suggestions for implementing and structuring the Reservation Service.
 - Improving the structure and user interface of the reservation frontend.
-- Reviewing code and helping identify potential issues.
+- Reviewing code and identifying possible issues.
 
-I remained responsible for the implementation, testing, integration, and final decisions regarding my assigned
-work. I reviewed and tested the generated suggestions before incorporating them into the project and made the
-necessary modifications to ensure that the code matched the project's requirements.
+ChatGPT was used as a supporting tool, not as a replacement for my own development decisions. I decided which
+suggestions to use, modified the suggested solutions according to the project's requirements, and integrated the
+final code into the project myself.
 
-The final implementation and contribution to the project were completed and verified by me.
+I also tested the implemented features and verified that the code worked correctly with the rest of the project.
+The final implementation, technical decisions, testing, and integration of my assigned work were my
+responsibility.
 
 *Note:* the integration changes made later to the Reservation Service (by Student 1 with Claude Code) are listed
 in [INTEGRATION.md](INTEGRATION.md#changes-made-to-student-2s-reservation-service).
