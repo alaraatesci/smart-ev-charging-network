@@ -1,0 +1,12 @@
+#!/bin/sh
+# Sourced by the nginx image entrypoint before the templates are rendered.
+# NGINX_RESOLVER=auto uses the first nameserver of /etc/resolv.conf (needed on Azure Container Apps, where
+# Docker's embedded DNS 127.0.0.11 does not exist). Docker Compose keeps the default 127.0.0.11.
+if [ "${NGINX_RESOLVER:-}" = "auto" ]; then
+  ns="$(awk '/^nameserver/ { print $2; exit }' /etc/resolv.conf)"
+  case "$ns" in
+    *:*) ns="[$ns]" ;;   # IPv6 addresses must be bracketed in the nginx resolver directive
+  esac
+  export NGINX_RESOLVER="${ns:-127.0.0.11}"
+  echo "15-resolver.envsh: using resolver $NGINX_RESOLVER"
+fi
