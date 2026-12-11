@@ -1,3 +1,6 @@
 target
 *.log
 .idea
+# Never copy local secrets into an image (images may be published to GHCR)
+.env
+.env.*
