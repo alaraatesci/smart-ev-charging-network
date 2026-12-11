@@ -14,6 +14,7 @@ How the parts were joined, and the changes made to each, are in [docs/INTEGRATIO
 | Document | Contents |
 |---|---|
 | [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) | **System Design Document**: requirements, architecture, APIs, database ownership, communication flows, idempotency and failure handling, design decisions |
+| [docs/AI_ASSISTANCE.md](docs/AI_ASSISTANCE.md) | AI assistance disclosure of all three students |
 | [docs/charging-billing/](docs/charging-billing/README.md) | Student 3's documents: Charging/Billing API contracts, RabbitMQ event, test report, AI disclosure |
 | [docs/STATION_API.md](docs/STATION_API.md) | Station API, examples, errors, data ownership, availability and pricing handoffs |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | End-to-end flow, contracts, frontend routes, changes made to each student's code |
@@ -197,9 +198,7 @@ The brief requires deployment on free resources only, or a reproducible local Do
 
 ## AI assistance disclosure
 
-Claude Code (Anthropic, model Claude Opus 5.5) was used in December 2026 to scaffold and implement Student 1's
-scope (Station Service code and tests, the React shell and station screens, the proxy and nginx routing,
-Dockerfiles, Docker Compose, the GitHub Actions workflow and these documents) and to integrate the three parts:
-the compatibility changes to the Reservation Service, moving the teammates' screens into the shared app, and
-the end-to-end test. Each student reviews and must be able to explain their own part and the changes made to it
-(listed in [docs/INTEGRATION.md](docs/INTEGRATION.md)).
+AI tools were used by all three students. Each student's disclosure (tools, purpose, what the student decided
+and how the result was checked) is in [docs/AI_ASSISTANCE.md](docs/AI_ASSISTANCE.md). Each student reviews and
+must be able to explain their own part and the changes made to it (listed in
+[docs/INTEGRATION.md](docs/INTEGRATION.md)).
