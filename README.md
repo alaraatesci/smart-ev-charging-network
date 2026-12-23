@@ -183,7 +183,7 @@ The brief requires deployment on free resources only, or a reproducible local Do
 ## Known limitations
 
 - Integration limitations (Reservation schema via Hibernate,
-  reservations not marked `COMPLETED` after charging, simulated energy and payment) are listed in
+  cancel and start at the same moment, simulated energy and payment) are listed in
   [docs/INTEGRATION.md](docs/INTEGRATION.md#known-limitations).
 - The availability shown in the UI is a snapshot at lookup time from the Reservation API. Reservation must check
   again when a reservation is created.

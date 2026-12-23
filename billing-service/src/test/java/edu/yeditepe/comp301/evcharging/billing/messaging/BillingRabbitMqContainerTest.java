@@ -66,7 +66,7 @@ class BillingRabbitMqContainerTest {
 
     private static String eventJson(UUID eventId, long sessionId, String price) {
         return """
-                {"eventId":"%s","sessionId":%d,"userId":"demo-user-1","completedAt":"2026-12-05T12:31:00Z",\
+                {"eventId":"%s","sessionId":%d,"reservationId":42,"userId":"demo-user-1","completedAt":"2026-12-05T12:31:00Z",\
                 "energyKwh":12.000,"pricePerKwh":%s,"currency":"TRY"}""".formatted(eventId, sessionId, price);
     }
 

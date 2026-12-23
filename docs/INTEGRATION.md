@@ -92,8 +92,11 @@ public: change the local PostgreSQL password and never reuse that JWT secret.
 |---|---|
 | `POST /api/reservations` reads a `CreateReservationRequest` (`chargingPointId`, `startTime`, `endTime`) instead of the `Reservation` entity | An `id` in the body overwrote an existing reservation, also one of another user |
 | Creating a reservation locks one row per charging point (new table `charging_point_locks`, created by Hibernate) before the overlap check | Simultaneous requests for the same window could all succeed |
+| Reservation consumes `ChargingSessionCompleted` from its own queue and sets the reservation to `COMPLETED`; the event has a new field `reservationId` | Charged reservations stayed `ACTIVE` and kept the point booked |
+| `PUT /api/reservations/{id}/cancel` asks Charging first: 409 when a session exists, 503 when Charging cannot be reached | A reservation could be cancelled while it was being charged |
 
-URLs, response fields and status codes are unchanged. Two API tests cover the fixes.
+URLs and response fields are unchanged. New status codes: 409 and 503 for a cancel. Reservation Service now also needs
+`CHARGING_SERVICE_URL` and the `RABBITMQ_*` variables.
 
 ## Changes made to Student 3's services
 
@@ -109,7 +112,7 @@ three React effects were rewritten so they pass the shared ESLint rule `react-ho
 | Service | Variables |
 |---|---|
 | station-service | `SERVER_PORT=8080`, `STATION_DB_URL`, `STATION_DB_USER`, `STATION_DB_PASSWORD`, optional `APP_CORS_ALLOWED_ORIGINS` |
-| reservation-service | `SERVER_PORT=8082`, `RESERVATION_DB_URL`, `RESERVATION_DB_USER`, `RESERVATION_DB_PASSWORD`, `STATION_SERVICE_URL`, `JWT_SECRET`, optional `JWT_ISSUER`, `JWT_EXPIRATION` (default `PT24H`), `RESERVATION_DDL_AUTO` (default `update`) |
+| reservation-service | `SERVER_PORT=8082`, `RESERVATION_DB_URL`, `RESERVATION_DB_USER`, `RESERVATION_DB_PASSWORD`, `STATION_SERVICE_URL`, `CHARGING_SERVICE_URL`, `RABBITMQ_HOST/USERNAME/PASSWORD`, `JWT_SECRET`, optional `JWT_ISSUER`, `JWT_EXPIRATION` (default `PT24H`), `RESERVATION_DDL_AUTO` (default `update`) |
 | charging-service | `CHARGING_SERVICE_PORT=8083`, `CHARGING_DB_URL`, `CHARGING_DB_USERNAME`, `CHARGING_DB_PASSWORD`, `RABBITMQ_HOST/USERNAME/PASSWORD`, `JWT_SECRET`, `RESERVATION_SERVICE_URL`, `RESERVATION_APPROVED_STATUSES`, `CHARGING_SIMULATION_POWER_KW` |
 | billing-service | `BILLING_SERVICE_PORT=8084`, `BILLING_DB_URL`, `BILLING_DB_USERNAME`, `BILLING_DB_PASSWORD`, `RABBITMQ_HOST/USERNAME/PASSWORD`, `JWT_SECRET` |
 | frontend (nginx) | `STATION_UPSTREAM`, `RESERVATION_UPSTREAM`, `CHARGING_UPSTREAM`, `BILLING_UPSTREAM` |
@@ -120,7 +123,7 @@ All values come from `.env` (copy `.env.example`). Each service has its own data
 
 - Reservation creates its schema with Hibernate `ddl-auto=update` (Student 2's choice), the other services use
   Flyway migrations.
-- Reservations are not marked `COMPLETED` after charging; history shows them as `ACTIVE` until they are cancelled.
+- If a cancel and a start of charging arrive at the same moment, both can succeed (no shared lock between services).
 - The availability shown on the station screens is a snapshot at lookup time; Reservation checks again on submit.
 - Charging energy and payment are simulated (fixed power `CHARGING_SIMULATION_POWER_KW` x duration; every bill is
   `SIMULATED_PAID`).

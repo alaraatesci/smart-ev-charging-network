@@ -42,6 +42,8 @@ flowchart LR
     C -->|"REST: GET reservation, user JWT forwarded"| R
     C -->|"ChargingSessionCompleted (ev.charging.events)"| MQ[("RabbitMQ")]
     MQ -->|"queue billing.charging-session-completed"| BI
+    MQ -->|"queue reservation.charging-session-completed"| R
+    R -->|"REST: session status before a cancel"| C
     S --- DS[("station_db")]
     R --- DR[("reservation_db")]
     C --- DC[("charging_db")]
@@ -104,7 +106,7 @@ Details and examples: [STATION_API.md](STATION_API.md).
 | `POST /api/reservations {chargingPointId, startTime, endTime}` | JWT | 200 reservation (`ACTIVE`, price snapshot) | 400 window/ID, 401, 404 point, 409 out of order or overlap, 503 Station unavailable |
 | `GET /api/reservations/user` | JWT | 200 caller's reservations | 401 |
 | `GET /api/reservations/{id}` | JWT | 200 | 401, 403 other user, 404 |
-| `PUT /api/reservations/{id}/cancel` | JWT | 200 (`CANCELLED`) | 401, 403, 404 |
+| `PUT /api/reservations/{id}/cancel` | JWT | 200 (`CANCELLED`) | 401, 403, 404, 409 charging started or reservation completed, 503 Charging unavailable |
 
 Reservation response: `{id, userId, chargingPointId, status, startTime, endTime, pricePerKwh, currency}`;
 `userId` is a string equal to the JWT `sub`. Intervals are `[start, end)`.
@@ -175,6 +177,8 @@ sequenceDiagram
     C->>MQ: ChargingSessionCompleted (outbox publisher, confirms)
     MQ->>B: deliver
     B->>B: create bill once per session
+    MQ->>R: deliver (own queue)
+    R->>R: reservation COMPLETED, point free again
     U->>B: GET /api/billing/bills?sessionId= (polled by the UI)
 ```
 
@@ -183,6 +187,7 @@ sequenceDiagram
 | Caller → callee | Client | Timeouts | Retries |
 |---|---|---|---|
 | Reservation → Station `GET /api/charging-points/{id}` | Spring `RestClient` | connect 2 s, read 3 s | 2 attempts in total; only for network errors and 5xx. 4xx (for example 404) is not retried |
+| Reservation → Charging `GET /api/charging/reservations/{id}/session-status` (before a cancel) | Spring `RestClient` | connect 2 s, read 3 s | 2 attempts in total; only for network errors and 5xx |
 | Charging → Reservation `GET /api/reservations/{id}` | Spring `RestClient` | connect 2 s, read 3 s | 3 attempts in total (200 ms, 400 ms backoff) for 502/503/504 and connection errors; 404/403/500 and read timeouts are not retried |
 
 Only `GET` requests are retried, because they are safe to repeat.
@@ -191,11 +196,12 @@ Only `GET` requests are retried, because they are safe to repeat.
 
 | Item | Value |
 |---|---|
-| Event | `ChargingSessionCompleted {eventId, sessionId, userId, completedAt, energyKwh, pricePerKwh, currency}` |
+| Event | `ChargingSessionCompleted {eventId, sessionId, reservationId, userId, completedAt, energyKwh, pricePerKwh, currency}` |
 | Publisher | Charging Service, via a transactional outbox (`outbox_events`), publisher confirms, mandatory flag |
 | Exchange / routing key | `ev.charging.events` (topic) / `charging.session.completed` |
-| Consumer | Billing Service, queue `billing.charging-session-completed`, DLQ `billing.charging-session-completed.dlq` |
-| Delivery | at least once; Billing is idempotent |
+| Consumer 1 | Billing Service, queue `billing.charging-session-completed`, DLQ `billing.charging-session-completed.dlq`: creates the bill |
+| Consumer 2 | Reservation Service, queue `reservation.charging-session-completed`, DLQ `reservation.charging-session-completed.dlq`: marks the reservation `COMPLETED` |
+| Delivery | at least once to each queue; both consumers are idempotent |
 
 The bill is created **only** from this event; no synchronous call creates bills. Full description:
 [charging-billing/rabbitmq-events.md](charging-billing/rabbitmq-events.md).
@@ -214,7 +220,8 @@ from environment variables (`.env`, git-ignored); CI generates a random secret f
 | Start charging | Returns the existing active session; never two sessions per reservation | `UNIQUE (reservation_id)`; a losing insert returns the winner |
 | Stop charging | Returns the same result; exactly one completion event | `SELECT ... FOR UPDATE`, `UNIQUE (session_id, event_type)` in the outbox |
 | Billing an event delivered twice | One bill; duplicate acknowledged | Existence check + `UNIQUE (session_id)` |
-| Cancel reservation | Repeating sets `CANCELLED` again (same result) | Naturally idempotent |
+| Cancel reservation | Repeating returns `CANCELLED` again (same result) | Status changes only from `ACTIVE`, in one conditional `UPDATE` |
+| Completing a reservation from an event delivered twice | Stays `COMPLETED`; duplicate acknowledged | Same conditional `UPDATE` |
 | Create reservation | **Not idempotent**: a retried POST could create a second reservation for another window; the same window is rejected with 409 | Overlap check while holding a row lock per charging point (`SELECT ... FOR UPDATE` on `charging_point_locks`), so of several simultaneous requests only one succeeds; no idempotency key (known limitation) |
 
 | Failure scenario | Behaviour | How to demonstrate |
@@ -222,6 +229,8 @@ from environment variables (`.env`, git-ignored); CI generates a random secret f
 | RabbitMQ down when charging stops | Stop still succeeds; event stays `PENDING` in the outbox and is published when the broker is back; exactly one bill | `docker compose stop rabbitmq`, stop a session, `docker compose start rabbitmq`, the invoice appears |
 | Invalid event or repeated consumer failure | Not retried forever; moved to the dead-letter queue after 3 attempts | RabbitMQ UI, queue `…dlq` |
 | Station unavailable during booking | Reservation answers 503 problem+json "Station Service is currently unavailable." | `docker compose stop station-service`, try to reserve |
+| Charging unavailable during a cancel | Reservation answers 503 and does not cancel | `docker compose stop charging-service`, try to cancel |
+| Reservation down when charging stops | The event waits in its queue; the reservation becomes `COMPLETED` when the service is back | `docker compose stop reservation-service` after starting a session |
 | Reservation unavailable | Charging answers 503/504 with a clear message; station screens show "Unable to check" (not "booked") | `docker compose stop reservation-service`, open a station with a time window |
 | A service missing behind nginx | nginx answers 502 and keeps serving the other routes | stop any service |
 | Expired or forged JWT | 401 from every protected service; the UI ends the session and links to sign-in | edit the token in `sessionStorage` |
@@ -251,9 +260,10 @@ from environment variables (`.env`, git-ignored); CI generates a random secret f
 
 ## 11. Known limitations
 
-- Reservations are not set to `COMPLETED` after charging.
 - Creating a reservation is not idempotent (no idempotency key).
-- Cancelling a reservation while its charging session starts is not coordinated
-  (`GET /api/charging/reservations/{id}/session-status` exists for this but is not used by Reservation yet).
+- If a cancel and a start of charging arrive at the same moment, both can succeed: each service checks the other
+  before it saves, without a shared lock. The session is then billed and the reservation stays `CANCELLED`.
+- Reservation receives completion events only after it has started once, because it declares its own queue. Docker
+  Compose guarantees this order. Sessions completed before this version do not change their reservation.
 - The outbox publisher assumes a single Charging instance.
 - Energy (fixed power × duration) and payment (`SIMULATED_PAID`) are simulated by design.

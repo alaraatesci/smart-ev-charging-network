@@ -151,7 +151,7 @@ class ChargingSessionServiceTest {
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxEventRepository).save(captor.capture());
         String payload = captor.getValue().getPayload();
-        assertThat(payload).contains("\"userId\":\"demo-user-1\"", "\"energyKwh\":12.000",
+        assertThat(payload).contains("\"reservationId\":42", "\"userId\":\"demo-user-1\"", "\"energyKwh\":12.000",
                 "\"pricePerKwh\":8.00", "\"currency\":\"TRY\"", "\"completedAt\":\"2026-12-05T12:31:00Z\"");
         assertThat(payload).doesNotContain("token", "secret", "password");
     }
