@@ -1,6 +1,6 @@
 # Shared CI for the Smart EV Charging Network monorepo (coordinated by Student 1).
 # Builds and tests every backend module, the React app, and the full Docker Compose stack.
-# No images are published and nothing is deployed from this workflow.
+# No images are published and nothing is deployed from this workflow (see publish-images.yml).
 
 name: CI
 
@@ -96,3 +96,19 @@ jobs:
       - name: Stop stack
         if: always()
         run: docker compose down -v
+
+  deploy-files:
+    name: Deploy files - Bicep and scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Compiles and lints the Azure template; nothing is deployed and no Azure login is used.
+      - name: Build Bicep template
+        run: az bicep build --file deploy/azure/main.bicep --stdout > /dev/null
+      - name: ShellCheck deployment and test scripts
+        run: shellcheck deploy/azure/*.sh scripts/*.sh
+      - name: Settings check rejects the empty template
+        run: |
+          cp deploy/azure/azure.env.example deploy/azure/azure.env
+          if deploy/azure/deploy.sh --check; then echo "empty settings were accepted" >&2; exit 1; fi

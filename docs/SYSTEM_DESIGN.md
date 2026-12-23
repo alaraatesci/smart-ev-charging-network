@@ -253,8 +253,10 @@ from environment variables (`.env`, git-ignored); CI generates a random secret f
 - **Local (reproducible):** `docker compose up -d --build --wait` starts PostgreSQL, RabbitMQ, the four
   services and the frontend; see the [README](../README.md).
 - **CI:** GitHub Actions runs every service's tests, the frontend checks, builds all images, starts the stack
-  and runs `scripts/e2e-smoke.sh`. No images are published.
-- **Hosted deployment:** not decided yet (team decision; brief section 7.3). Docker Compose is the fallback.
+  and runs `scripts/e2e-smoke.sh`. After CI passes on `main`, a second workflow publishes the images to GHCR.
+- **Hosted deployment (free tiers):** Azure Container Apps (Consumption plan, scale to zero, only the frontend
+  public), Neon PostgreSQL with one project per service, CloudAMQP RabbitMQ; defined in
+  `deploy/azure/main.bicep`. See [DEPLOYMENT.md](DEPLOYMENT.md). Docker Compose is the fallback.
 - **Testing:** [TEST_REPORT.md](TEST_REPORT.md) and
   [charging-billing/test-report.md](charging-billing/test-report.md).
 
