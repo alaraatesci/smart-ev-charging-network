@@ -13,6 +13,9 @@ Fall 2026 semester.
   the unit and integration tests, the Dockerfiles, the local Compose file, the demo scripts and the documents in
   `docs/charging-billing/`.
 * Ran the Maven builds and tests and fixed the failures it found (see [test-report.md](test-report.md)).
+* Found and fixed two bugs in Student 2's Reservation Service on 2026-12-23 (model Claude Opus 5.6): overwriting a
+  reservation through an `id` in the request, and double booking by simultaneous requests
+  (see [INTEGRATION.md](../INTEGRATION.md#later-fixes-added-by-student-3-on-2026-12-23)).
 * Looked up current library documentation (Spring Boot 4.2, Spring AMQP, Testcontainers) through the Context7
   documentation service instead of relying on memory.
 

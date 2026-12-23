@@ -22,6 +22,10 @@ services, frontend, and Docker build + end-to-end test).
 | Browser walk-through | in-app browser, http://localhost:5173 | Reserve -> sign-in prompt -> register -> login -> reservation (price locked) -> start charging -> stop -> invoice shown |
 | CI workflow syntax | `actionlint .github/workflows/ci.yml` | OK |
 
+**Update 2026-12-23 (Student 3):** two Reservation tests were added with the fixes listed in
+[INTEGRATION.md](INTEGRATION.md#later-fixes-added-by-student-3-on-2026-12-23), so Reservation now has 16 tests, all
+passed on H2 and on PostgreSQL 17. The table above still shows the run of 2026-12-10.
+
 ## End-to-end test (`scripts/e2e-smoke.sh`, real containers)
 
 ```
@@ -57,7 +61,7 @@ are now compared as numbers.
 |---|---|---|
 | `JwtServiceTest` (3) | Unit | HS256 header even for a 48-byte key, `sub` = user ID, tampered token and wrong issuer rejected, short secret rejected |
 | `ReservationServiceTest` (6, Mockito) | Unit | Price/currency snapshot and ACTIVE status, overlap 409, out-of-order 409, Station 404 -> 404 and unreachable -> 503, invalid and past windows 400, owner-only read (403/404) |
-| `ReservationApiIntegrationTest` (4, MockMvc, H2) | REST/API | register -> login -> reserve -> get by ID -> availability (overlap and end-exclusive) -> 409 -> other user 403 -> cancel; 401 without or with an invalid token; availability 400; duplicate register 409, wrong password 401 |
+| `ReservationApiIntegrationTest` (6, MockMvc, H2) | REST/API | register -> login -> reserve -> get by ID -> availability (overlap and end-exclusive) -> 409 -> other user 403 -> cancel; 401 without or with an invalid token; availability 400; duplicate register 409, wrong password 401; an `id` in the body cannot overwrite another reservation; 8 simultaneous requests for one window -> one 200, seven 409 |
 | `ReservationServiceApplicationTests` (1) | Context | Application starts with the test profile |
 
 ## Charging and Billing tests (Student 3, unchanged)

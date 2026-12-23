@@ -138,7 +138,7 @@ One database and one login role per service, created by `infra/postgres/init/01-
 | Database | Tables (main columns) | Schema management |
 |---|---|---|
 | `station_db` | `station` (id, name, address, latitude, longitude) · `charging_point` (id, station_id FK, connector_type, power_kw, price_per_kwh NUMERIC(10,2), currency, status) with CHECK constraints | Flyway `V1` schema, `V2` sample data (6 stations, 14 points) |
-| `reservation_db` | `users` (id, email UNIQUE, password = BCrypt hash) · `reservations` (id, user_id, charging_point_id, start_time, end_time UTC, status `ACTIVE`/`CANCELLED`/`COMPLETED`, price_per_kwh, currency) | Hibernate `ddl-auto=update` (Student 2's choice) |
+| `reservation_db` | `users` (id, email UNIQUE, password = BCrypt hash) · `reservations` (id, user_id, charging_point_id, start_time, end_time UTC, status `ACTIVE`/`CANCELLED`/`COMPLETED`, price_per_kwh, currency) · `charging_point_locks` (charging_point_id PK; one row per point, locked while a reservation is created) | Hibernate `ddl-auto=update` (Student 2's choice) |
 | `charging_db` | `charging_sessions` (id, reservation_id **UNIQUE**, user_id, charging_point_id, status, power_kw, price_per_kwh, currency, started_at, ended_at, duration_seconds, energy_kwh, version) · `outbox_events` (event_id UNIQUE, session_id + event_type **UNIQUE**, payload, status `PENDING`/`SENT`, attempts, last_error) | Flyway `V1` |
 | `billing_db` | `bills` (id, session_id **UNIQUE**, event_id, user_id, energy_kwh, price_per_kwh, amount NUMERIC(14,2), currency, payment_status `SIMULATED_PAID`, session_completed_at, created_at) | Flyway `V1` |
 
@@ -215,7 +215,7 @@ from environment variables (`.env`, git-ignored); CI generates a random secret f
 | Stop charging | Returns the same result; exactly one completion event | `SELECT ... FOR UPDATE`, `UNIQUE (session_id, event_type)` in the outbox |
 | Billing an event delivered twice | One bill; duplicate acknowledged | Existence check + `UNIQUE (session_id)` |
 | Cancel reservation | Repeating sets `CANCELLED` again (same result) | Naturally idempotent |
-| Create reservation | **Not idempotent**: a retried POST could create a second reservation for another window; the same window is rejected with 409 | Overlap check; no idempotency key (known limitation) |
+| Create reservation | **Not idempotent**: a retried POST could create a second reservation for another window; the same window is rejected with 409 | Overlap check while holding a row lock per charging point (`SELECT ... FOR UPDATE` on `charging_point_locks`), so of several simultaneous requests only one succeeds; no idempotency key (known limitation) |
 
 | Failure scenario | Behaviour | How to demonstrate |
 |---|---|---|
@@ -251,8 +251,6 @@ from environment variables (`.env`, git-ignored); CI generates a random secret f
 
 ## 11. Known limitations
 
-- Reservation's overlap check is "check, then insert" without a lock or constraint; two simultaneous requests
-  for the same window could both succeed.
 - Reservations are not set to `COMPLETED` after charging.
 - Creating a reservation is not idempotent (no idempotency key).
 - Cancelling a reservation while its charging session starts is not coordinated

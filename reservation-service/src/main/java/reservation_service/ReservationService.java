@@ -56,6 +56,11 @@ public class ReservationService {
             );
         }
 
+        // One request at a time per charging point: without the lock, two simultaneous requests could both pass the
+        // overlap check below. Taken after the Station call, so the row is not locked while waiting for Station.
+        reservationRepository.createLockRowIfMissing(reservation.getChargingPointId());
+        reservationRepository.lockChargingPointRow(reservation.getChargingPointId());
+
         if (isBooked(reservation.getChargingPointId(), reservation.getStartTime(), reservation.getEndTime())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,

@@ -86,6 +86,15 @@ Minimal changes, so that Station, Charging, Billing and the shared frontend can 
 secret is still in the history of the `reservation-service` branch on GitHub. Those values must be treated as
 public: change the local PostgreSQL password and never reuse that JWT secret.
 
+### Later fixes (added by Student 3 on 2026-12-23)
+
+| Change | Why |
+|---|---|
+| `POST /api/reservations` reads a `CreateReservationRequest` (`chargingPointId`, `startTime`, `endTime`) instead of the `Reservation` entity | An `id` in the body overwrote an existing reservation, also one of another user |
+| Creating a reservation locks one row per charging point (new table `charging_point_locks`, created by Hibernate) before the overlap check | Simultaneous requests for the same window could all succeed |
+
+URLs, response fields and status codes are unchanged. Two API tests cover the fixes.
+
 ## Changes made to Student 3's services
 
 None in the Java code. Both services were copied as they were and run with their own defaults; Compose sets
@@ -111,8 +120,6 @@ All values come from `.env` (copy `.env.example`). Each service has its own data
 
 - Reservation creates its schema with Hibernate `ddl-auto=update` (Student 2's choice), the other services use
   Flyway migrations.
-- Reservation's conflict check is "check, then insert" without a database constraint or lock, so two requests at
-  exactly the same moment could both succeed.
 - Reservations are not marked `COMPLETED` after charging; history shows them as `ACTIVE` until they are cancelled.
 - The availability shown on the station screens is a snapshot at lookup time; Reservation checks again on submit.
 - Charging energy and payment are simulated (fixed power `CHARGING_SIMULATION_POWER_KW` x duration; every bill is
