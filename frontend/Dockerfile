@@ -13,7 +13,7 @@ FROM nginx:1.29-alpine
 # Upstreams are resolved per request, so a missing service (e.g. Reservation not yet integrated)
 # yields 502 for its routes instead of preventing nginx from starting.
 # Defaults match docker-compose.yml. On Azure Container Apps set the *_UPSTREAM variables to the internal app
-# URLs and NGINX_RESOLVER=auto (see docs/DEPLOYMENT.md).
+# URLs and NGINX_RESOLVER=auto (see docs/DEPLOYMENT_AZURE.md).
 ENV STATION_UPSTREAM=http://station-service:8080 \
     RESERVATION_UPSTREAM=http://reservation-service:8082 \
     CHARGING_UPSTREAM=http://charging-service:8083 \

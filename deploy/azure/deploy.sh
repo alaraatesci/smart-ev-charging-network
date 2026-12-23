@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the Smart EV Charging Network to Azure Container Apps with main.bicep (docs/DEPLOYMENT.md).
+# Deploys the Smart EV Charging Network to Azure Container Apps with main.bicep (docs/DEPLOYMENT_AZURE.md).
 #
 #   deploy/azure/deploy.sh             create or update everything (run again after a new image)
 #   deploy/azure/deploy.sh --what-if   show what Azure would change, change nothing
