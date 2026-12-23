@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -15,8 +16,15 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
@@ -127,6 +135,61 @@ class ReservationApiIntegrationTest {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + email + "\",\"password\":\"wrong-password\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** The request body must not be able to choose the ID: that would overwrite another user's reservation. */
+    @Test
+    void idInTheRequestBodyCannotOverwriteAnotherUsersReservation() throws Exception {
+        String ownerToken = registerAndLogin();
+        String otherToken = registerAndLogin();
+        Instant start = Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS);
+        long ownerReservationId = reservationId(create(ownerToken, "", 7, start));
+
+        MockHttpServletResponse response = create(otherToken, "\"id\":" + ownerReservationId + ",", 8, start);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(reservationId(response)).isNotEqualTo(ownerReservationId);
+        mvc.perform(get("/api/reservations/" + ownerReservationId).header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chargingPointId").value(7));
+    }
+
+    @Test
+    void simultaneousRequestsForTheSameWindowCreateOnlyOneReservation() throws Exception {
+        int requests = 8;
+        String token = registerAndLogin();
+        Instant start = Instant.now().plus(Duration.ofDays(9)).truncatedTo(ChronoUnit.SECONDS);
+        CountDownLatch startSignal = new CountDownLatch(1);
+        List<Future<Integer>> results = new ArrayList<>();
+        try (ExecutorService executor = Executors.newFixedThreadPool(requests)) {
+            for (int i = 0; i < requests; i++) {
+                results.add(executor.submit(() -> {
+                    startSignal.await();
+                    return create(token, "", 9, start).getStatus();
+                }));
+            }
+            startSignal.countDown();
+        }
+
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> result : results) {
+            statuses.add(result.get());
+        }
+        assertThat(statuses).containsOnlyOnce(200);
+        assertThat(statuses).filteredOn(status -> status == 409).hasSize(requests - 1);
+    }
+
+    private MockHttpServletResponse create(String token, String extraFields, long pointId, Instant start)
+            throws Exception {
+        return mvc.perform(post("/api/reservations").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{" + extraFields + "\"chargingPointId\":" + pointId + ",\"startTime\":\"" + start
+                                + "\",\"endTime\":\"" + start.plus(Duration.ofHours(1)) + "\"}"))
+                .andReturn().getResponse();
+    }
+
+    private static long reservationId(MockHttpServletResponse response) throws Exception {
+        return Long.parseLong(response.getContentAsString().replaceAll(".*\"id\":(\\d+).*", "$1"));
     }
 
     private String registerAndLogin() throws Exception {

@@ -22,15 +22,13 @@ public class ReservationController {
     @PostMapping
     public ResponseEntity<ReservationResponse> createReservation(
             @RequestHeader("Authorization") String authHeader,
-            @RequestBody Reservation reservation) {
+            @RequestBody CreateReservationRequest request) {
 
         String token = authHeader.substring(7);
         Long userId = jwtService.extractUserId(token);
 
-        reservation.setUserId(userId);
-
         return ResponseEntity.ok(
-                ReservationResponse.from(reservationService.createReservation(reservation))
+                ReservationResponse.from(reservationService.createReservation(request.toReservation(userId)))
         );
     }
 
