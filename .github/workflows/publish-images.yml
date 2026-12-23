@@ -1,14 +1,10 @@
 # Publishes the five container images to GitHub Container Registry (GHCR) for the Azure Container Apps
-# deployment (docs/DEPLOYMENT.md). Runs only after the CI workflow succeeded on main, or manually.
+# setup (docs/DEPLOYMENT_AZURE.md), which is optional and not used. Runs only when started by hand.
 # Images: ghcr.io/<owner>/ev-<service>:<git-sha> and :latest. Nothing is deployed from this workflow.
 
 name: Publish images
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,7 +18,6 @@ concurrency:
 jobs:
   publish:
     name: Publish ${{ matrix.image }}
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -42,13 +37,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The commit that CI tested (workflow_run), or the selected ref (manual run).
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Image name
         id: meta
         env:
           OWNER: ${{ github.repository_owner }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          SHA: ${{ github.sha }}
           IMAGE: ${{ matrix.image }}
         run: |
           name="ghcr.io/${OWNER,,}/${IMAGE}"
@@ -70,6 +64,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha || github.sha }}
+            org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
