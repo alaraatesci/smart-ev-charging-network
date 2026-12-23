@@ -163,6 +163,14 @@ resource reservation 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'jwt-secret'
           value: jwtSecret
         }
+        {
+          name: 'rabbitmq-url'
+          value: rabbitmqUrl
+        }
+        {
+          name: 'rabbitmq-password'
+          value: rabbitmqPassword
+        }
       ])
     }
     template: {
@@ -177,6 +185,10 @@ resource reservation 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'RESERVATION_DB_USER', value: reservationDbUser }
             { name: 'RESERVATION_DB_PASSWORD', secretRef: 'db-password' }
             { name: 'STATION_SERVICE_URL', value: 'http://${station.name}' }
+            // Literal name: Charging already refers to this app, so charging.name would be a circular reference.
+            { name: 'CHARGING_SERVICE_URL', value: 'http://charging-service' }
+            { name: 'SPRING_RABBITMQ_ADDRESSES', secretRef: 'rabbitmq-url' }
+            { name: 'RABBITMQ_PASSWORD', secretRef: 'rabbitmq-password' }
             { name: 'JWT_SECRET', secretRef: 'jwt-secret' }
           ]
         }
@@ -184,7 +196,28 @@ resource reservation 'Microsoft.App/containerApps@2024-03-01' = {
       scale: {
         minReplicas: 0
         maxReplicas: 1
-        rules: [ httpRule ]
+        rules: [
+          httpRule
+          // Wakes Reservation from zero when a ChargingSessionCompleted event waits in its queue,
+          // so the reservation is completed and its charging point is free again.
+          {
+            name: 'charging-events-queue'
+            custom: {
+              type: 'rabbitmq'
+              metadata: {
+                queueName: 'reservation.charging-session-completed'
+                mode: 'QueueLength'
+                value: '1'
+              }
+              auth: [
+                {
+                  secretRef: 'rabbitmq-url'
+                  triggerParameter: 'host'
+                }
+              ]
+            }
+          }
+        ]
       }
     }
   }

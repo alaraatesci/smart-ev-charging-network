@@ -22,7 +22,7 @@ RabbitMQ.
 ```
 Browser --HTTPS--> frontend (external ingress, nginx)
                      |-- http://station-service      --> Neon project "ev-station"
-                     |-- http://reservation-service  --> Neon project "ev-reservation"
+                     |-- http://reservation-service  --> Neon project "ev-reservation" <--AMQPS-- CloudAMQP
                      |-- http://charging-service     --> Neon project "ev-charging"  --AMQPS--> CloudAMQP
                      '-- http://billing-service      --> Neon project "ev-billing"   <--AMQPS-- CloudAMQP
 ```
@@ -46,10 +46,12 @@ Browser --HTTPS--> frontend (external ingress, nginx)
 | 0.5 vCPU / 1 GiB per Java service, 0.25 vCPU / 0.5 GiB frontend | Small sizes. At 0.5 vCPU the grant covers about 100 hours of one service running each month; with all five running at once, about 20 hours. That is enough for development checks and demos. |
 | No Log Analytics workspace | Log Analytics is not part of the grant. Logs are still visible with `az containerapp logs show` (section 6). |
 | Billing scales on HTTP **and** on its RabbitMQ queue | Billing wakes from zero when a `ChargingSessionCompleted` event is waiting, so invoices are created even if nobody opens the billing page. |
+| Reservation scales the same way, on its own queue | A finished session completes its reservation and frees the charging point, even if Reservation was asleep. |
 | Azure for Students, no card | When the credit runs out, the subscription is disabled, not billed. |
 
 **Trade-off:** an app that has scaled to zero needs about 30-60 seconds for the first request (container start
-plus Spring Boot start). Run `scripts/warm-up.sh` a few minutes before a demo (section 5).
+plus Spring Boot start). Run `scripts/warm-up.sh` a few minutes before a demo (section 5). Cancelling a reservation while
+Charging is still waking up answers 503 ("try again later") and does not cancel.
 
 ## 2. Files
 
@@ -115,7 +117,8 @@ migration also inserts the sample stations.
 
 Create an instance on the free plan in a region close to Azure (for example AWS eu-central-1 or Azure West
 Europe). Copy the **AMQPS URL** (`amqps://user:password@host/vhost`) from the instance's details page into
-`RABBITMQ_URL`. Charging and Billing declare the exchange, queue and dead-letter queue themselves on start.
+`RABBITMQ_URL`. Charging declares the exchange; Billing and Reservation each declare their own
+queue and dead-letter queue on start.
 
 ### 3.5 Settings file
 
@@ -187,7 +190,7 @@ Checked locally on 2026-12-11:
 - CI (`deploy-files` job) compiles `main.bicep` with `az bicep build`.
 
 Not checked, because it needs the team's accounts: the actual Azure deployment, TLS to CloudAMQP (AMQPS) and to
-Neon, the RabbitMQ scale rule waking Billing, and the GHCR publishing workflow (it runs only on `main`). These are
+Neon, the RabbitMQ scale rules waking Billing and Reservation, and the GHCR publishing workflow (it runs only on `main`). These are
 covered by section 5 after the first deployment.
 
 ## 9. Fallback: Docker Compose
