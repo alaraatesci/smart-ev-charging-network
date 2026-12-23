@@ -75,7 +75,7 @@ of the demo. Stop with `docker compose down` (keeps the data) or `docker compose
 
 ## 6. Verification
 
-On 2026-12-23, commit `354ffc6` was installed from a new clone with an empty database, using the steps above
+On 2026-12-23, commit `eb42370` was installed from a new clone with an empty database, using the steps above
 (macOS, Apple Silicon, Docker through Colima). All seven containers became healthy and every check of
 `scripts/e2e-smoke.sh` passed. GitHub Actions does the same on an empty runner for every pull request
 (`docker` job in [ci.yml](../.github/workflows/ci.yml)).
