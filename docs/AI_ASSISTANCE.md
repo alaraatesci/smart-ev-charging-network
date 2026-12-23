@@ -60,6 +60,7 @@ in [INTEGRATION.md](INTEGRATION.md#changes-made-to-student-2s-reservation-servic
 Summary: the AI proposed the design of the Charging and Billing services (session rules, locked tariff,
 transactional outbox, idempotent consumer, dead-letter queue), wrote the code, tests, Dockerfiles and documents,
 and ran the builds, tests and demos; the student decided the scope and the contracts and is responsible for
-reviewing and explaining the work.
+reviewing and explaining the work. On 2026-12-23 the AI (Claude Opus 5.6) also fixed two bugs in Student 2's
+Reservation Service and connected it to Charging (see the later fixes in [INTEGRATION.md](INTEGRATION.md)).
 
 Full disclosure: [charging-billing/ai-assistance.md](charging-billing/ai-assistance.md).
