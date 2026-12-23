@@ -1,11 +1,5 @@
 # API contracts (Charging and Billing)
 
-> **Integration note (added by Student 1 on 2026-12-10).** This document was written by Student 3 before the
-> integration, against a local Reservation stub. In the integrated repository: the real Reservation Service returns `status: "ACTIVE"` for a
-> bookable reservation and `userId` equal to the JWT `sub` (the user's numeric ID as a string, for example `"5"`).
-> Current setup and test results: [README](../../README.md), [INTEGRATION](../INTEGRATION.md),
-> [TEST_REPORT](../TEST_REPORT.md).
-
 All endpoints except health and OpenAPI require `Authorization: Bearer <JWT>`.
 Live OpenAPI: `http://localhost:8083/v3/api-docs` and `http://localhost:8084/v3/api-docs`
 (Swagger UI: `/swagger-ui.html`).
@@ -38,7 +32,7 @@ Response `201 Created`:
 {
   "id": 15,
   "reservationId": 42,
-  "userId": "demo-user-1",
+  "userId": "5",
   "chargingPointId": 7,
   "status": "ACTIVE",
   "startedAt": "2026-12-05T12:30:00Z",
@@ -56,7 +50,7 @@ Rules:
 1. If a session already exists for the reservation: owner + `ACTIVE` -> `200` with that session;
    owner + `COMPLETED` -> `409`; another user -> `403`. The reservation window is not checked again.
 2. Otherwise Charging calls `GET /api/reservations/{id}` (user token forwarded) and checks:
-   status is approved (`CONFIRMED`), `userId` equals the JWT `sub`, `startTime <= now < endTime`,
+   status is approved (`ACTIVE`, set by `RESERVATION_APPROVED_STATUSES`), `userId` equals the JWT `sub`, `startTime <= now < endTime`,
    `pricePerKwh > 0` and `currency` is an ISO 4217 code.
 3. The session copies `pricePerKwh` and `currency` from the reservation (locked tariff).
 4. The database allows one session per reservation (`uk_charging_sessions_reservation`). A concurrent start that
@@ -68,7 +62,7 @@ Response `200 OK`:
 
 ```json
 {
-  "id": 15, "reservationId": 42, "userId": "demo-user-1", "chargingPointId": 7,
+  "id": 15, "reservationId": 42, "userId": "5", "chargingPointId": 7,
   "status": "COMPLETED",
   "startedAt": "2026-12-05T12:30:00Z",
   "endedAt": "2026-12-05T12:31:00Z",
@@ -104,7 +98,7 @@ session. `403` if the session belongs to another user.
 {
   "id": 3,
   "sessionId": 15,
-  "userId": "demo-user-1",
+  "userId": "5",
   "energyKwh": 12.000,
   "pricePerKwh": 8.0000,
   "amount": 96.00,
@@ -145,16 +139,16 @@ RFC 9457 Problem Details, `Content-Type: application/problem+json`, with an extr
 | 503 | Reservation Service unreachable or 5xx after bounded retries | `RESERVATION_SERVICE_UNAVAILABLE` |
 | 504 | Reservation Service did not answer within the read timeout | `RESERVATION_SERVICE_TIMEOUT` |
 
-## Reservation Service contract expected by Charging (provisional)
+## Reservation Service contract used by Charging
 
 `GET /api/reservations/{id}` with the caller's `Authorization: Bearer <JWT>`:
 
 ```json
 {
   "id": 42,
-  "userId": "demo-user-1",
+  "userId": "5",
   "chargingPointId": 7,
-  "status": "CONFIRMED",
+  "status": "ACTIVE",
   "startTime": "2026-12-05T12:00:00Z",
   "endTime": "2026-12-05T13:00:00Z",
   "pricePerKwh": 8.00,
