@@ -33,6 +33,9 @@ class ReservationServiceTest {
     @Mock
     private StationClient stationClient;
 
+    @Mock
+    private ChargingClient chargingClient;
+
     @InjectMocks
     private ReservationService reservationService;
 
@@ -97,6 +100,69 @@ class ReservationServiceTest {
         assertStatus(() -> reservationService.getReservationForUser(10L, 8L), HttpStatus.FORBIDDEN);
         assertThat(reservationService.getReservationForUser(10L, 7L)).isSameAs(existing);
         assertStatus(() -> reservationService.getReservationForUser(11L, 7L), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void cancelsOnlyWhenChargingNeverStarted() {
+        Reservation existing = existing(ReservationStatus.ACTIVE);
+        when(chargingClient.hasSession(10L, "Bearer t")).thenReturn(false);
+        when(reservationRepository.changeStatus(10L, ReservationStatus.ACTIVE, ReservationStatus.CANCELLED))
+                .thenAnswer(invocation -> {
+                    existing.setStatus(ReservationStatus.CANCELLED);
+                    return 1;
+                });
+
+        assertThat(reservationService.cancelReservation(10L, 7L, "Bearer t").getStatus())
+                .isEqualTo(ReservationStatus.CANCELLED);
+    }
+
+    @Test
+    void rejectsCancelWith409WhenASessionExists() {
+        existing(ReservationStatus.ACTIVE);
+        when(chargingClient.hasSession(10L, "Bearer t")).thenReturn(true);
+
+        assertStatus(() -> reservationService.cancelReservation(10L, 7L, "Bearer t"), HttpStatus.CONFLICT);
+        verify(reservationRepository, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    void doesNotCancelWhenChargingServiceIsUnreachable() {
+        existing(ReservationStatus.ACTIVE);
+        when(chargingClient.hasSession(10L, "Bearer t")).thenThrow(new ResourceAccessException("Connection refused"));
+
+        assertStatus(() -> reservationService.cancelReservation(10L, 7L, "Bearer t"), HttpStatus.SERVICE_UNAVAILABLE);
+        verify(reservationRepository, never()).changeStatus(any(), any(), any());
+    }
+
+    @Test
+    void repeatedCancelIsAcceptedAndCompletedReservationCannotBeCancelled() {
+        existing(ReservationStatus.CANCELLED);
+        assertThat(reservationService.cancelReservation(10L, 7L, "Bearer t").getStatus())
+                .isEqualTo(ReservationStatus.CANCELLED);
+
+        existing(ReservationStatus.COMPLETED);
+        assertStatus(() -> reservationService.cancelReservation(10L, 7L, "Bearer t"), HttpStatus.CONFLICT);
+        verify(chargingClient, never()).hasSession(any(), any());
+    }
+
+    @Test
+    void rejectsCancelWith409WhenTheReservationIsCompletedMeanwhile() {
+        existing(ReservationStatus.ACTIVE);
+        when(chargingClient.hasSession(10L, "Bearer t")).thenReturn(false);
+        when(reservationRepository.changeStatus(10L, ReservationStatus.ACTIVE, ReservationStatus.CANCELLED))
+                .thenAnswer(invocation -> {
+                    existing(ReservationStatus.COMPLETED);
+                    return 0;
+                });
+
+        assertStatus(() -> reservationService.cancelReservation(10L, 7L, "Bearer t"), HttpStatus.CONFLICT);
+    }
+
+    private Reservation existing(ReservationStatus status) {
+        Reservation existing = request(2L, Instant.now(), Duration.ofHours(1));
+        existing.setStatus(status);
+        when(reservationRepository.findById(10L)).thenReturn(Optional.of(existing));
+        return existing;
     }
 
     private static void assertStatus(Runnable action, HttpStatus status) {

@@ -3,12 +3,12 @@
 | Item | Value |
 |---|---|
 | Publisher | Charging Service (`ChargingSessionCompletedPublisher`, outbox table `outbox_events`) |
-| Consumer | Billing Service (`ChargingSessionCompletedListener`) |
+| Consumers | Billing Service and Reservation Service (a `ChargingSessionCompletedListener` in each), each with its own queue |
 | Exchange | `ev.charging.events` (topic, durable) |
 | Routing key | `charging.session.completed` |
-| Queue | `billing.charging-session-completed` (durable, declared by Billing) |
+| Queues | `billing.charging-session-completed` (declared by Billing), `reservation.charging-session-completed` (declared by Reservation), both durable |
 | Dead-letter exchange | `ev.charging.events.dlx` (direct, durable) |
-| Dead-letter queue | `billing.charging-session-completed.dlq` (durable) |
+| Dead-letter queues | `<queue name>.dlq`, one per queue (durable) |
 | Message properties | `content_type=application/json`, `message_id=<eventId>`, `type=ChargingSessionCompleted`, persistent |
 
 ## Message
@@ -17,6 +17,7 @@
 {
   "eventId": "3f1c9a52-7d0e-4b1e-9d55-0c2b8f6f4a11",
   "sessionId": 15,
+  "reservationId": 42,
   "userId": "5",
   "completedAt": "2026-12-05T12:31:00Z",
   "energyKwh": 12.000,
@@ -25,6 +26,7 @@
 }
 ```
 
+* `reservationId` is used by Reservation Service; Billing ignores it.
 * `completedAt` equals the session's `endedAt`.
 * `pricePerKwh` and `currency` were locked by Reservation Service when the reservation was created; Billing never
   looks up the current tariff.
@@ -57,12 +59,19 @@ Because Billing declares the queue, a message published before Billing has ever 
 4. Duplicates: the existence check plus the unique constraint `uk_bills_session`. A concurrent duplicate that hits
    the constraint is recognised and acknowledged without retry.
 
+## Consuming (Reservation)
+
+1. The status changes from `ACTIVE` to `COMPLETED` in one conditional `UPDATE`, so the charging point is free again.
+2. A duplicate finds the reservation already `COMPLETED` and is acknowledged. A `CANCELLED` reservation is not changed.
+3. An event without `reservationId` or with an unknown one goes to `reservation.charging-session-completed.dlq`.
+
 ## Failure handling
 
 | Failure | Behaviour |
 |---|---|
 | RabbitMQ down when charging stops | stop succeeds; event stays `PENDING`; published automatically when the broker is back |
 | No queue bound (Billing never started) | message returned (`NO_ROUTE`); event stays `PENDING` |
+| Reservation Service down | event waits in its queue; the bill is not affected |
 | Duplicate or concurrent delivery | one bill; duplicate acknowledged, no retry |
 | Invalid event (missing field, negative energy, bad currency) or unreadable JSON | not retried; rejected without requeue -> dead-letter queue |
 | Transient consumer failure (e.g. database briefly unavailable) | retried in the listener: 3 attempts in total (1 s, then 2 s delay); still failing -> dead-letter queue |

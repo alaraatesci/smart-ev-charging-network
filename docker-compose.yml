@@ -106,9 +106,16 @@ services:
       RESERVATION_DB_USER: ${RESERVATION_DB_USER:-reservation_user}
       RESERVATION_DB_PASSWORD: ${RESERVATION_DB_PASSWORD:?Set RESERVATION_DB_PASSWORD in .env}
       STATION_SERVICE_URL: http://station-service:8080
+      # Asked before a cancel. No depends_on: Charging itself waits for this service.
+      CHARGING_SERVICE_URL: http://charging-service:8083
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-ev}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in .env}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
       station-service:
         condition: service_healthy

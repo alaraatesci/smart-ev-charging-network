@@ -6,7 +6,8 @@
 #
 # Flow: browse stations (Station) -> register + login (Reservation, JWT) -> check availability ->
 # reserve a charging point (price snapshot) -> start + stop charging (Charging, forwards the JWT to
-# Reservation) -> invoice created from the RabbitMQ event (Billing). Also checks 401/403 and conflicts.
+# Reservation) -> invoice created (Billing) and reservation completed (Reservation) from the RabbitMQ event.
+# Also checks 401/403 and conflicts.
 # Needs: bash, curl, jq. Creates two new users with random e-mail addresses on every run.
 set -euo pipefail
 
@@ -97,6 +98,8 @@ request POST /api/charging/sessions "$TOKEN_B" "{\"reservationId\":$RESERVATION_
 request POST /api/charging/sessions "$TOKEN_A" "{\"reservationId\":$RESERVATION_ID}"
 check "start charging" "$STATUS" 201
 SESSION_ID="$(jq -r .id <<< "$BODY")"
+request PUT "/api/reservations/$RESERVATION_ID/cancel" "$TOKEN_A"
+check "cancel while charging -> 409" "$STATUS" 409
 sleep 3
 request POST "/api/charging/sessions/$SESSION_ID/stop" "$TOKEN_A"
 check "stop charging" "$STATUS" 200
@@ -119,6 +122,20 @@ else
 fi
 request GET /api/billing/bills "$TOKEN_B"
 check "another user sees no bills" "$(jq 'length' <<< "$BODY")" 0
+
+# --- Reservation completed by the same event (its own RabbitMQ queue) ---
+RESERVATION_STATUS=""
+for _ in $(seq 1 20); do
+  request GET "/api/reservations/$RESERVATION_ID" "$TOKEN_A"
+  RESERVATION_STATUS="$(jq -r .status <<< "$BODY")"
+  if [[ "$RESERVATION_STATUS" == COMPLETED ]]; then break; fi
+  sleep 1
+done
+check "reservation is COMPLETED after charging" "$RESERVATION_STATUS" COMPLETED
+request GET "/api/charging-points/$POINT/availability?start=$START&end=$END"
+check "charging point is available again" "$(jq -r .available <<< "$BODY")" true
+request PUT "/api/reservations/$RESERVATION_ID/cancel" "$TOKEN_A"
+check "cancel a completed reservation -> 409" "$STATUS" 409
 
 # --- Cancel a future reservation ---
 FUTURE_START="$(iso $((NOW + 86400 * 30)))"

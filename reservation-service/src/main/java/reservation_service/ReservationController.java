@@ -67,7 +67,7 @@ public class ReservationController {
         Long userId = jwtService.extractUserId(token);
 
         return ResponseEntity.ok(
-                ReservationResponse.from(reservationService.cancelReservation(id, userId))
+                ReservationResponse.from(reservationService.cancelReservation(id, userId, authHeader))
         );
     }
 }

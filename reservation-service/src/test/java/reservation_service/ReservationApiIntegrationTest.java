@@ -2,6 +2,7 @@ package reservation_service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
@@ -45,6 +47,12 @@ class ReservationApiIntegrationTest {
 
     @MockitoBean
     private StationClient stationClient;
+
+    @MockitoBean
+    private ChargingClient chargingClient;
+
+    @Autowired
+    private ChargingSessionCompletedListener listener;
 
     @BeforeEach
     void stationReturnsAvailablePoint() {
@@ -135,6 +143,61 @@ class ReservationApiIntegrationTest {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"" + email + "\",\"password\":\"wrong-password\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** ChargingSessionCompleted: ACTIVE -> COMPLETED, the point is free again, duplicates change nothing. */
+    @Test
+    void completedChargingSessionCompletesTheReservation() throws Exception {
+        String token = registerAndLogin();
+        Instant start = Instant.now().plus(Duration.ofDays(12)).truncatedTo(ChronoUnit.SECONDS);
+        long id = reservationId(create(token, "", 11, start));
+
+        listener.onChargingSessionCompleted(new ChargingSessionCompletedEvent(UUID.randomUUID(), 15L, id));
+        listener.onChargingSessionCompleted(new ChargingSessionCompletedEvent(UUID.randomUUID(), 15L, id));
+
+        mvc.perform(get("/api/reservations/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(get("/api/charging-points/11/availability")
+                        .param("start", start.toString()).param("end", start.plus(Duration.ofHours(1)).toString()))
+                .andExpect(jsonPath("$.available").value(true));
+        mvc.perform(put("/api/reservations/" + id + "/cancel").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void completionEventDoesNotReopenACancelledReservation() throws Exception {
+        String token = registerAndLogin();
+        long id = reservationId(create(token, "", 11, Instant.now().plus(Duration.ofDays(13))));
+        mvc.perform(put("/api/reservations/" + id + "/cancel").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+
+        listener.onChargingSessionCompleted(new ChargingSessionCompletedEvent(UUID.randomUUID(), 16L, id));
+
+        mvc.perform(get("/api/reservations/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
+    @Test
+    void eventWithoutAKnownReservationIsRejected() {
+        assertThatThrownBy(() -> listener.onChargingSessionCompleted(
+                new ChargingSessionCompletedEvent(UUID.randomUUID(), 17L, null)))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+        assertThatThrownBy(() -> listener.onChargingSessionCompleted(
+                new ChargingSessionCompletedEvent(UUID.randomUUID(), 17L, 987_654_321L)))
+                .isInstanceOf(AmqpRejectAndDontRequeueException.class);
+    }
+
+    @Test
+    void cancelWhileChargingIsRejectedAndForwardsTheUsersToken() throws Exception {
+        String token = registerAndLogin();
+        long id = reservationId(create(token, "", 11, Instant.now().plus(Duration.ofDays(14))));
+        when(chargingClient.hasSession(id, "Bearer " + token)).thenReturn(true);
+
+        mvc.perform(put("/api/reservations/" + id + "/cancel").header("Authorization", "Bearer " + token))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Charging has already started for this reservation, so it cannot be cancelled."));
+        mvc.perform(get("/api/reservations/" + id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 
     /** The request body must not be able to choose the ID: that would overwrite another user's reservation. */

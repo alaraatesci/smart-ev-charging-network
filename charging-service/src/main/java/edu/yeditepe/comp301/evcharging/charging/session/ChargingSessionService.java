@@ -108,7 +108,7 @@ public class ChargingSessionService {
         }
 
         ChargingSessionCompletedEvent event = new ChargingSessionCompletedEvent(UUID.randomUUID(), session.getId(),
-                session.getUserId(), session.getEndedAt(), session.getEnergyKwh(), session.getPricePerKwh(),
+                session.getReservationId(), session.getUserId(), session.getEndedAt(), session.getEnergyKwh(), session.getPricePerKwh(),
                 session.getCurrency());
         outboxEventRepository.save(OutboxEvent.pending(event.eventId(), ChargingSessionCompletedEvent.EVENT_TYPE,
                 session.getId(), jsonMapper.writeValueAsString(event), clock.instant()));

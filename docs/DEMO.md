@@ -37,8 +37,10 @@ duration) and the payment (every bill is `SIMULATED_PAID`).
    *Preparing your invoice…* turns into the invoice a moment later (Charging -> RabbitMQ -> Billing). Optional:
    show the exchange `ev.charging.events` and queue `billing.charging-session-completed` at
    http://localhost:15672.
-10. **History.** Open Charging history and Billing history. The second user sees none of these sessions or bills.
-11. **Cancel.** Make a reservation for tomorrow and cancel it; it moves to History as `CANCELLED`.
+10. **History.** My reservations now shows the reservation as `COMPLETED`, and the charging point is free again (same
+    event, second queue). Open Charging history and Billing history. The second user sees none of these sessions or bills.
+11. **Cancel.** Make a reservation for tomorrow and cancel it; it moves to History as `CANCELLED`. While a
+    reservation is being charged, Cancel is rejected (409).
 12. **APIs.** Swagger UI on ports 8081 to 8084. Show a problem+json error, for example
     `GET http://localhost:8081/api/charging-points/999` (404).
 

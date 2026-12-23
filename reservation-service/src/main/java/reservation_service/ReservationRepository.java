@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 
@@ -19,6 +20,15 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             Instant startTime,
             ReservationStatus status
     );
+
+    /**
+     * Changes the status only if it is still {@code from}, in one statement, so cancelling and completing at the same
+     * moment cannot overwrite each other. Returns 1 when changed, otherwise 0.
+     */
+    @Transactional
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Reservation r SET r.status = :to WHERE r.id = :id AND r.status = :from")
+    int changeStatus(@Param("id") Long id, @Param("from") ReservationStatus from, @Param("to") ReservationStatus to);
 
     /** Creates the lock row of a charging point if it does not exist yet. */
     @Modifying
