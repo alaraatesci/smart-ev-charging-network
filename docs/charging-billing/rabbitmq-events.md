@@ -17,7 +17,7 @@
 {
   "eventId": "3f1c9a52-7d0e-4b1e-9d55-0c2b8f6f4a11",
   "sessionId": 15,
-  "userId": "demo-user-1",
+  "userId": "5",
   "completedAt": "2026-12-05T12:31:00Z",
   "energyKwh": 12.000,
   "pricePerKwh": 8.0000,

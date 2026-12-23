@@ -11,7 +11,7 @@ Fall 2026 semester.
   idempotent consumer, dead-letter queue) based on the project brief and the student's instructions.
 * Wrote the code in `charging-service/`, `billing-service/`, `charging-billing-local/` and `charging-billing-ui/`,
   the unit and integration tests, the Dockerfiles, the local Compose file, the demo scripts and the documents in
-  `docs/charging-billing/`.
+  `docs/charging-billing/`. The last two folders were later replaced by the shared Compose file and `frontend/`.
 * Ran the Maven builds and tests and fixed the failures it found (see [test-report.md](test-report.md)).
 * Found and fixed two bugs in Student 2's Reservation Service on 2026-12-23 (model Claude Opus 5.6): overwriting a
   reservation through an `id` in the request, and double booking by simultaneous requests
