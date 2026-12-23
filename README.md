@@ -20,6 +20,7 @@ How the parts were joined, and the changes made to each, are in [docs/INTEGRATIO
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | End-to-end flow, contracts, frontend routes, changes made to each student's code |
 | [docs/TEST_REPORT.md](docs/TEST_REPORT.md) | Test scope, the checks that were actually run, and their results |
 | [docs/DEMO.md](docs/DEMO.md) | Reproducible demo script |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Free hosted deployment (Azure Container Apps, Neon, CloudAMQP, GHCR) and the Docker Compose fallback |
 
 ## Architecture
 
@@ -44,7 +45,7 @@ PostgreSQL 17 (one container): station_db | reservation_db | charging_db | billi
 **Routing choice.** There is no separate API gateway service. In local development the Vite dev proxy routes
 `/api/**`. In Docker Compose, nginx in the frontend container serves the built app and applies the same routing
 rules. Both read their rules in order, so the exact Reservation availability route comes before the broad
-Station `/api/charging-points` prefix. A hosted demo needs its own routing configuration (see
+Station `/api/charging-points` prefix. The hosted deployment uses the same nginx rules (see
 [Deployment](#deployment)).
 
 ## Versions used
@@ -165,21 +166,24 @@ Testcontainers tests.
 | `frontend` | `npm ci` (from `package-lock.json`), lint, test, build, `verify:proxy` |
 | `docker` | `cp .env.example .env` with a JWT secret generated for the run, `docker compose config`, builds all images, starts the whole stack and runs `scripts/e2e-smoke.sh` |
 
-The workflow publishes no images and deploys nothing. It runs on pull requests and on pushes to `main`.
+| `deploy-files` | Compiles `deploy/azure/main.bicep`, runs ShellCheck on the scripts, and checks that `deploy.sh --check` rejects empty settings |
+
+`ci.yml` publishes no images and deploys nothing. After CI passes on `main`,
+`.github/workflows/publish-images.yml` pushes the five images to GHCR for the hosted deployment; it deploys
+nothing either.
 **Status:** all 6 jobs passed on pull request #1 (2026-12-10), which merged the integration into `main`.
 Local results: [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 ## Deployment
 
-The brief requires deployment on free resources only, or a reproducible local Docker Compose fallback.
+The brief requires deployment on free resources only, or a reproducible local Docker Compose fallback. Both are
+prepared; the full guide is [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
+- **Hosted (free tiers):** Azure Container Apps (Consumption plan, Azure for Students, every app scales to zero)
+  for the frontend and the four services, Neon PostgreSQL (one project per service), CloudAMQP RabbitMQ, and
+  images on GitHub Container Registry. The setup is code: [deploy/azure/main.bicep](deploy/azure/main.bicep),
+  deployed with `deploy/azure/deploy.sh`. Not deployed yet: it needs the team's own accounts.
 - **Fallback (works now):** the full Docker Compose setup above. It runs entirely on the laptop and costs nothing.
-- **Optional hosted demo (later team decision):** Azure Container Apps (Consumption plan, minimum replicas 0) with
-  images on GHCR, as in brief section 14. Before creating anything, check the free grant and the price of every
-  supporting resource: PostgreSQL, RabbitMQ and Log Analytics are *not* covered by the grant. A hosted frontend
-  cannot use the Vite dev proxy. It needs nginx (this image, with the `*_UPSTREAM` variables pointing at the
-  service URLs), a gateway, or direct service URLs with `APP_CORS_ALLOWED_ORIGINS` set.
-- No cloud resources, registries or paid services were created in this work.
 
 ## Known limitations
 

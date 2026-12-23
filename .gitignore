@@ -26,3 +26,6 @@ coverage/
 .vscode/
 .DS_Store
 **/.DS_Store
+
+# Filled-in Azure deployment settings (secrets); the template azure.env.example is committed
+deploy/azure/azure.env
