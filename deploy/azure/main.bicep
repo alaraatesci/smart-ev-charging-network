@@ -1,5 +1,5 @@
 // Smart EV Charging Network on Azure Container Apps (Consumption plan, every app scales to zero).
-// Deployed by deploy/azure/deploy.sh, which reads deploy/azure/azure.env (see docs/DEPLOYMENT.md).
+// Deployed by deploy/azure/deploy.sh, which reads deploy/azure/azure.env (see docs/DEPLOYMENT_AZURE.md).
 //
 //   Browser --HTTPS--> frontend (external ingress, nginx: static React app + /api/** routing)
 //                        |-- http://station-service       (internal ingress)
