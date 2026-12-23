@@ -1,7 +1,7 @@
 # Test report: integrated system (Station, Reservation, Charging, Billing, shared frontend)
 
 Date: 2026-12-10 · Machine: macOS (Apple Silicon), JDK 21.0.13, Node 26.14, Docker 29.10.1 via Colima,
-Docker Compose 5.8.1. Branch `integration`.
+Docker Compose 5.8.1. Branch `integration`. The backend tests were run again on 2026-12-23 (Windows 11, JDK 25).
 
 The results below come from running the commands on the development machine. The same checks then ran in
 **GitHub Actions** on pull request #1 (`integration` → `main`): all 6 jobs passed (backend for each of the four
@@ -11,7 +11,7 @@ services, frontend, and Docker build + end-to-end test).
 
 | Check | Command | Result |
 |---|---|---|
-| All backend tests | `./mvnw verify` (root aggregator) | **161 passed**, 0 failed: Station 38, Reservation 14, Charging 74, Billing 35 |
+| All backend tests (2026-12-23) | `./mvnw -pl <module> verify` for each service | **176 tests, 0 failed**: Station 38, Reservation 29, Charging 74, Billing 35. Without Docker, 169 passed and the 7 container tests were skipped (see below) |
 | Frontend lint | `npm --prefix frontend run lint` | 0 errors, 0 warnings |
 | Frontend tests | `npm --prefix frontend test` | **58 passed** (8 files) |
 | Frontend production build | `npm --prefix frontend run build` | OK |
@@ -22,13 +22,20 @@ services, frontend, and Docker build + end-to-end test).
 | Browser walk-through | in-app browser, http://localhost:5173 | Reserve -> sign-in prompt -> register -> login -> reservation (price locked) -> start charging -> stop -> invoice shown |
 | CI workflow syntax | `actionlint .github/workflows/ci.yml` | OK |
 
-**Update 2026-12-23 (Student 3):** tests were added with the fixes listed in
-[INTEGRATION.md](INTEGRATION.md#later-fixes-added-by-student-3-on-2026-12-23). Backend tests now: Station 38,
-Reservation 29, Charging 74, Billing 35 (176), 0 failed on Windows with JDK 25; the RabbitMQ container tests were run
-separately with Docker. The four services were also run together with real RabbitMQ and PostgreSQL 17, without nginx
+**Backend tests on 2026-12-23 (Student 3).** On 2026-12-10 there were 161 tests, all passed. 15 Reservation tests were
+added with the fixes listed in [INTEGRATION.md](INTEGRATION.md#later-fixes-added-by-student-3-on-2026-12-23), so there
+are now 176. Seven of them need Docker and are skipped without it:
+
+| Container tests | Count | Where they ran |
+|---|---|---|
+| RabbitMQ: Reservation 2, Charging 1, Billing 3 | 6 | Passed in a separate run with Docker on 2026-12-23 |
+| PostgreSQL 17: Station | 1 | GitHub Actions, where Docker is available |
+
+The four services were also run together with real RabbitMQ and PostgreSQL 17, without nginx
 and Compose: a completed session completes the reservation and frees the point, a cancel during or after charging gets
 409, a cancel while Charging is down gets 503, and an event sent while Reservation is down is processed after its
-restart. The table above still shows the run of 2026-12-10. The new steps of `e2e-smoke.sh` are not in the output below.
+restart. The other rows of the table show the run of 2026-12-10. The output below is also from that run, so it does not
+show the steps added to `e2e-smoke.sh` later; [DEPLOYMENT.md](DEPLOYMENT.md#6-verification) describes the run of 2026-12-23.
 
 ## End-to-end test (`scripts/e2e-smoke.sh`, real containers)
 
@@ -70,9 +77,11 @@ are now compared as numbers.
 | `ReservationRabbitMqContainerTest` (2, Testcontainers RabbitMQ) | Messaging | Event from the broker completes the reservation; invalid event goes to the dead-letter queue |
 | `ReservationServiceApplicationTests` (1) | Context | Application starts with the test profile |
 
-## Charging and Billing tests (Student 3, unchanged)
+## Charging and Billing tests (Student 3)
 
-Charging 74 and Billing 35 tests (unit, MockMvc, Testcontainers PostgreSQL and RabbitMQ) pass without changes.
+Charging has 74 and Billing 35 tests: unit, persistence and MockMvc tests. The database is H2 in PostgreSQL mode with the
+real Flyway migrations. Only the RabbitMQ tests use Testcontainers. Real PostgreSQL is covered by the Compose run and the
+end-to-end test. Details: [charging-billing/test-report.md](charging-billing/test-report.md).
 
 ## Station Service tests (JUnit 5, Mockito, Spring Boot Test)
 
@@ -124,7 +133,7 @@ PASS  Reservation down -> proxy returns an error status (UI shows "Unable to che
 |---|---|
 | Station, Reservation, Charging, Billing services, PostgreSQL 17, RabbitMQ 4, nginx routing, JWT | **Real** in the Compose run, the end-to-end test and the browser walk-through |
 | Charging energy and payment | **Simulated** by design (fixed power x duration, `SIMULATED_PAID`) |
-| Backend unit/API tests | H2 or Testcontainers databases; Station Service mocked in Reservation's API tests |
+| Backend unit/API tests | H2 in PostgreSQL mode; one Station test uses real PostgreSQL 17 and six tests use real RabbitMQ (Testcontainers). Station Service mocked in Reservation's API tests |
 | Frontend unit tests | `fetch` stubs |
 | Availability stub (`dev-stubs/`) | Only in `verify:proxy`, to prove the routing; not used by Compose any more |
 
